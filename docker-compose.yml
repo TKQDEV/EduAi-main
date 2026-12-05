@@ -1,0 +1,103 @@
+services:
+  # Ứng dụng Laravel: http://localhost:7000
+  app:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: eduverse-php
+    container_name: eduverse-app
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php/opcache.ini:/usr/local/etc/php/conf.d/zz-opcache.ini:ro
+    environment:
+      # 0 = nhanh (sửa file .php cần: docker compose restart app queue), 1 = tự nhận thay đổi nhưng chậm
+      PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-0}
+      # View đã biên dịch để trong container (ổ nhanh) thay vì storage/framework/views trên ổ mount chậm
+      VIEW_COMPILED_PATH: /tmp/eduverse-views
+      # Xử lý song song nhiều request (trang + ảnh + AJAX) thay vì xếp hàng từng cái
+      PHP_CLI_SERVER_WORKERS: 4
+    ports:
+      - "7000:8000"
+    # Máy chủ PHP có sẵn (giống "php artisan serve" nhưng giữ nguyên biến môi trường ở trên;
+    # artisan serve lọc bỏ VIEW_COMPILED_PATH khi chạy tiến trình con)
+    command: sh -c "cd public && exec php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # Vite dev server (Tailwind, JS hot reload): cổng 5173
+  vite:
+    image: eduverse-php
+    container_name: eduverse-vite
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - app
+
+  # Hàng đợi gửi email
+  queue:
+    image: eduverse-php
+    container_name: eduverse-queue
+    working_dir: /var/www/html
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php/opcache.ini:/usr/local/etc/php/conf.d/zz-opcache.ini:ro
+    environment:
+      PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-0}
+      # View đã biên dịch để trong container (ổ nhanh) thay vì storage/framework/views trên ổ mount chậm
+      VIEW_COMPILED_PATH: /tmp/eduverse-views
+    command: php artisan queue:work --tries=3
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # MySQL 8 (từ máy ngoài kết nối localhost:7001)
+  mysql:
+    image: mysql:8.0
+    container_name: eduverse-mysql
+    environment:
+      MYSQL_DATABASE: eduverse
+      MYSQL_USER: eduverse
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+      TZ: Asia/Ho_Chi_Minh
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "7001:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # phpMyAdmin: http://localhost:7002 (user: root / pass: root)
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: eduverse-pma
+    environment:
+      PMA_HOST: mysql
+      UPLOAD_LIMIT: 512M
+    ports:
+      - "7002:80"
+    depends_on:
+      - mysql
+
+  # Mailpit - xem email test: http://localhost:7003 (SMTP nội bộ: mailpit:1025)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: eduverse-mail
+    ports:
+      - "7003:8025"
+
+volumes:
+  dbdata:

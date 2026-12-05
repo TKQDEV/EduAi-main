@@ -1,0 +1,8 @@
+<?php
+
+return [
+    'failed' => 'Email hoặc mật khẩu không chính xác.',
+    'password' => 'Mật khẩu không chính xác.',
+    'throttle' => 'Bạn đăng nhập sai quá nhiều lần. Vui lòng thử lại sau :seconds giây.',
+    'locked' => 'Tài khoản của bạn đã bị khoá. Vui lòng liên hệ quản trị viên.',
+];

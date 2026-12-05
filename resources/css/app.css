@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =========================================================
+   EduVerse - nền tảng giao diện
+   ========================================================= */
+
+@layer base {
+    html {
+        @apply scroll-smooth;
+    }
+
+    body {
+        @apply bg-surface font-sans text-ink antialiased dark:bg-surface-dark dark:text-slate-100;
+    }
+
+    h1, h2, h3, h4 {
+        @apply font-semibold tracking-tight;
+    }
+
+    /* Vòng focus rõ ràng cho bàn phím (WCAG) */
+    :focus-visible {
+        @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-surface-dark;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    /* Dark mode cho phần tử gốc của trình duyệt: thanh cuộn, ô chọn ngày/giờ, danh sách <select> */
+    html.dark {
+        color-scheme: dark;
+    }
+
+    /* Checkbox / radio (plugin forms mặc định nền trắng): nền tối khi chưa chọn, giữ màu nhấn khi đã chọn */
+    .dark [type='checkbox']:not(:checked),
+    .dark [type='radio']:not(:checked) {
+        @apply border-slate-600 bg-slate-900;
+    }
+
+    .dark [type='checkbox'],
+    .dark [type='radio'] {
+        @apply focus:ring-offset-surface-dark;
+    }
+
+    .dark select option {
+        @apply bg-slate-900 text-slate-100;
+    }
+}
+
+@layer components {
+    .container-app {
+        @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+    }
+
+    .card {
+        @apply rounded-2xl border border-line bg-surface-card shadow-soft dark:border-line-dark dark:bg-surface-dark-card;
+    }
+
+    .card-hover {
+        @apply transition duration-200 hover:-translate-y-1 hover:shadow-card-hover;
+    }
+
+    .text-muted {
+        @apply text-ink-muted dark:text-slate-400;
+    }
+
+    .heading-1 {
+        @apply text-[2rem] font-bold leading-tight md:text-display;
+    }
+
+    .heading-2 {
+        @apply text-2xl font-bold md:text-[2rem] md:leading-[2.5rem];
+    }
+
+    .heading-3 {
+        @apply text-xl font-semibold;
+    }
+
+    .text-gradient {
+        @apply bg-brand-gradient bg-clip-text text-transparent;
+    }
+
+    /* Ô nhập liệu dùng chung */
+    .form-control {
+        @apply block w-full rounded-xl border-line bg-white px-4 py-2.5 text-sm text-ink shadow-sm transition
+               placeholder:text-slate-400 focus:border-primary-500 focus:ring-primary-500
+               disabled:cursor-not-allowed disabled:bg-slate-100
+               dark:border-line-dark dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500;
+    }
+
+    .form-control-error {
+        @apply border-danger focus:border-danger focus:ring-danger;
+    }
+
+    .form-label {
+        @apply mb-1.5 block text-sm font-medium text-ink dark:text-slate-200;
+    }
+
+    /* Khung xương khi đang tải */
+    .skeleton {
+        @apply relative overflow-hidden rounded-xl bg-slate-200 dark:bg-slate-800;
+    }
+
+    .skeleton::after {
+        content: '';
+        @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/50 to-transparent dark:via-white/5;
+    }
+
+    /* Thanh cuộn mảnh cho sidebar */
+    .scrollbar-thin {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(148 163 184 / .5) transparent;
+    }
+}
+
+/* Plyr: đổi màu chính theo thương hiệu */
+:root {
+    --plyr-color-main: #4F46E5;
+}
+
+/* Nội dung Markdown trong bong bóng chat AI: gọn, không thừa lề đầu/cuối */
+@layer components {
+    .ai-markdown > :first-child { margin-top: 0; }
+    .ai-markdown > :last-child { margin-bottom: 0; }
+    .ai-markdown pre { @apply my-2 overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100; }
+    .ai-markdown :not(pre) > code { @apply rounded bg-black/10 px-1 py-0.5 before:content-none after:content-none dark:bg-white/10; }
+}
