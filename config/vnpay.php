@@ -2,16 +2,16 @@
 
 /*
 |--------------------------------------------------------------------------
-| Cổng thanh toán VNPay (sandbox)
+| Cổng thanh toán VNPay
 |--------------------------------------------------------------------------
 |
-| Đăng ký tài khoản test tại https://sandbox.vnpayment.vn/devreg để nhận
-| vnp_TmnCode và vnp_HashSecret, rồi điền vào .env.
-|
-| Khi để trống VNPAY_TMN_CODE, hệ thống dùng "cổng giả lập nội bộ"
-| (/payment/vnpay/mock) để demo luồng thanh toán mà không cần tài khoản VNPay.
+| Khi chạy local/testing và chưa có VNPAY_TMN_CODE, ứng dụng có thể dùng
+| cổng giả lập nội bộ. Mock và xác nhận tại Return URL đều mặc định tắt
+| ở staging/production; chỉ bật live payment khi đã cấu hình đủ credentials.
 |
 */
+
+$localLike = in_array(env('APP_ENV', 'production'), ['local', 'testing'], true);
 
 return [
     'tmn_code' => env('VNPAY_TMN_CODE'),
@@ -22,18 +22,27 @@ return [
 
     'version' => '2.1.0',
 
+    // VNPay nhận 'vn' hoặc 'en'; VNPayService sẽ ánh xạ từ locale của ứng dụng.
     'locale' => 'vn',
 
-    // Số phút link thanh toán còn hiệu lực
+    // Cổng giả lập chỉ được bật mặc định trong local/testing.
+    'mock_enabled' => filter_var(
+        env('VNPAY_MOCK_ENABLED', $localLike),
+        FILTER_VALIDATE_BOOL
+    ),
+
+    // Số phút link thanh toán còn hiệu lực.
     'expire_minutes' => (int) env('VNPAY_EXPIRE_MINUTES', 15),
 
     /*
-     | VNPay chỉ gọi được IPN tới địa chỉ public. Khi chạy ở localhost, IPN không tới được
-     | nên cho phép xác nhận đơn ngay ở Return URL (sau khi đã kiểm tra chữ ký).
-     | Trên server thật nên đặt false để chỉ IPN được quyền chuyển đơn sang "đã thanh toán".
+     | VNPay chỉ gọi được IPN tới địa chỉ public. Localhost có thể bật xác nhận
+     | tại Return URL để test; staging/production mặc định chỉ tin IPN.
      */
-    'confirm_on_return' => (bool) env('VNPAY_CONFIRM_ON_RETURN', true),
+    'confirm_on_return' => filter_var(
+        env('VNPAY_CONFIRM_ON_RETURN', $localLike),
+        FILTER_VALIDATE_BOOL
+    ),
 
-    // Khoá ký dùng cho cổng giả lập nội bộ (chỉ khi chưa cấu hình VNPay thật)
+    // Chỉ dùng để ký giao dịch giả lập trong local/testing.
     'mock_secret' => env('VNPAY_MOCK_SECRET', 'eduverse-local-mock-secret'),
 ];

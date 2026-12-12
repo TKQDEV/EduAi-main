@@ -6,9 +6,6 @@ use App\Models\Course;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
-/**
- * Báo admin có khoá học mới chờ duyệt.
- */
 class CourseSubmittedNotification extends Notification
 {
     use Queueable;
@@ -25,8 +22,11 @@ class CourseSubmittedNotification extends Notification
         return [
             'type' => 'course_submitted',
             'icon' => 'rectangle-stack',
-            'title' => 'Khoá học mới chờ duyệt',
-            'message' => '"'.$this->course->title.'" của '.$this->course->instructor->name,
+            'title' => __('notifications.events.course_submitted.title'),
+            'message' => __('notifications.events.course_submitted.message', [
+                'course' => $this->course->title,
+                'instructor' => $this->course->instructor->name,
+            ]),
             'url' => route('admin.courses.show', $this->course),
         ];
     }

@@ -8,47 +8,65 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** Báo người dùng kết quả đơn đăng ký giảng viên (email + chuông thông báo) */
 class InstructorRequestReviewedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
     public function __construct(public InstructorRequest $application) {}
 
-    public function via(object $notifiable): array
-    {
-        return ['mail', 'database'];
-    }
-
     private function approved(): bool
     {
         return $this->application->status === 'approved';
     }
 
+    public function via(object $notifiable): array
+    {
+        return ['mail', 'database'];
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)->greeting('Xin chào '.$notifiable->name.'!');
+        $mail = (new MailMessage)
+            ->greeting(__('notifications.mail.greeting', ['name' => $notifiable->name]));
 
         if ($this->approved()) {
-            return $mail->subject('Chào mừng bạn trở thành giảng viên!')
-                ->line('Đơn đăng ký giảng viên của bạn đã được chấp nhận. Từ giờ bạn có thể tạo và bán khoá học trên '.setting('site_name', 'EduVerse').'.')
-                ->action('Tạo khoá học đầu tiên', route('instructor.courses.create'));
+            return $mail
+                ->subject(__('notifications.mail.instructor_request.approved_subject'))
+                ->line(__('notifications.mail.instructor_request.approved_body', [
+                    'site' => setting('site_name', 'EduVerse'),
+                ]))
+                ->action(
+                    __('notifications.mail.instructor_request.approved_action'),
+                    route('instructor.courses.create')
+                );
         }
 
-        return $mail->subject('Kết quả đơn đăng ký giảng viên')
-            ->line('Rất tiếc, đơn đăng ký giảng viên của bạn chưa được chấp nhận.')
-            ->line('**Lý do:** '.$this->application->note)
-            ->action('Gửi lại đơn', route('become-instructor'));
+        return $mail
+            ->subject(__('notifications.mail.instructor_request.rejected_subject'))
+            ->line(__('notifications.mail.instructor_request.rejected_body'))
+            ->line(__('notifications.mail.instructor_request.reason', [
+                'reason' => $this->application->note ?: __('notifications.fallback_title'),
+            ]))
+            ->action(
+                __('notifications.mail.instructor_request.reapply_action'),
+                route('become-instructor')
+            );
     }
 
     public function toArray(object $notifiable): array
     {
+        $key = $this->approved() ? 'instructor_approved' : 'instructor_rejected';
+
         return [
-            'type' => $this->approved() ? 'instructor_approved' : 'instructor_rejected',
+            'type' => $key,
             'icon' => $this->approved() ? 'academic-cap' : 'exclamation-triangle',
-            'title' => $this->approved() ? 'Bạn đã trở thành giảng viên 🎉' : 'Đơn đăng ký giảng viên chưa được chấp nhận',
-            'message' => $this->approved() ? 'Bắt đầu tạo khoá học đầu tiên ngay hôm nay.' : 'Lý do: '.$this->application->note,
-            'url' => $this->approved() ? route('instructor.courses.create') : route('become-instructor'),
+            'title' => __('notifications.events.'.$key.'.title'),
+            'message' => __('notifications.events.'.$key.'.message', [
+                'reason' => $this->application->note ?: __('notifications.fallback_title'),
+            ]),
+            'url' => $this->approved()
+                ? route('instructor.courses.create')
+                : route('become-instructor'),
         ];
     }
 }

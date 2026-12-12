@@ -112,7 +112,14 @@ return [
         'gemini' => [
             'driver' => 'gemini',
             'key' => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
             'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/'),
+            'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+            'retries' => (int) env('GEMINI_RETRIES', 1),
+            'temperature' => (float) env('GEMINI_TEMPERATURE', 0.7),
+            'max_output_tokens' => (int) env('GEMINI_MAX_OUTPUT_TOKENS', 2048),
+            // Để trống = không gửi. 0 = tắt suy luận ở model hỗ trợ.
+            'thinking_budget' => in_array(env('GEMINI_THINKING_BUDGET'), [null, ''], true) ? null : (int) env('GEMINI_THINKING_BUDGET'),
             'models' => array_filter([
                 'text' => array_filter(['default' => env('GEMINI_TEXT_MODEL')]),
                 'embeddings' => array_filter(['default' => env('GEMINI_EMBEDDING_MODEL')]),

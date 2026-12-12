@@ -25,6 +25,8 @@ class ApplyCouponRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['coupon' => 'mã giảm giá'];
+        return [
+            'coupon' => __('cart.fields.coupon'),
+        ];
     }
 }

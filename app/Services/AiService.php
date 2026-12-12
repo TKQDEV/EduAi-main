@@ -40,8 +40,14 @@ use Laravel\Ai\Responses\StreamedAgentResponse;
  */
 class AiService
 {
-    /** Thông báo thân thiện khi nhà cung cấp AI lỗi, quá tải hoặc hết hạn mức */
-    public const BUSY_MESSAGE = 'Trợ lý AI đang bận, vui lòng thử lại sau ít phút.';
+    /**
+     * Thông báo thân thiện khi nhà cung cấp AI lỗi, quá tải hoặc hết hạn mức.
+     * Tự động lấy ngôn ngữ hiện tại của Laravel.
+     */
+    public static function busyMessage(): string
+    {
+        return __('ai.busy');
+    }
 
     private const VECTORS_CACHE_KEY = 'ai_course_vectors';
 
@@ -72,7 +78,7 @@ class AiService
         $tutor = $conversationId ? $tutor->continue($conversationId, as: $user) : $tutor->forUser($user);
 
         return $tutor->stream($message, timeout: $this->timeout())
-            ->then(fn (StreamedAgentResponse $response) => $this->log($user, 'tutor', $response->usage));
+            ->then(fn(StreamedAgentResponse $response) => $this->log($user, 'tutor', $response->usage));
     }
 
     /** Hội thoại thuộc về người dùng này (bắt buộc kiểm tra trước khi continue()) */
@@ -91,8 +97,8 @@ class AiService
     public function conversationMessages(string $conversationId, int $limit = 40): array
     {
         return $this->conversations->getLatestConversationMessages($conversationId, $limit)
-            ->map(fn (Message $message) => ['role' => $message->role->value, 'content' => (string) $message->content])
-            ->filter(fn (array $message) => in_array($message['role'], ['user', 'assistant'], true) && trim($message['content']) !== '')
+            ->map(fn(Message $message) => ['role' => $message->role->value, 'content' => (string) $message->content])
+            ->filter(fn(array $message) => in_array($message['role'], ['user', 'assistant'], true) && trim($message['content']) !== '')
             ->values()
             ->all();
     }
@@ -106,14 +112,14 @@ class AiService
     {
         $levels = ['easy' => 'dễ (kiểm tra ghi nhớ khái niệm)', 'medium' => 'trung bình (hiểu và vận dụng)', 'hard' => 'khó (phân tích, tình huống thực tế)'];
 
-        $response = $this->call($user, 'quiz', fn () => (new QuizGenerator)->prompt(
-            "Hãy tạo đúng {$count} câu hỏi trắc nghiệm độ khó {$levels[$difficulty]} từ nội dung sau:\n\n".AiText::plain($source, 30000),
+        $response = $this->call($user, 'quiz', fn() => (new QuizGenerator)->prompt(
+            "Hãy tạo đúng {$count} câu hỏi trắc nghiệm độ khó {$levels[$difficulty]} từ nội dung sau:\n\n" . AiText::plain($source, 30000),
             timeout: $this->timeout(),
         ));
 
         return collect($response['questions'] ?? [])
             ->map(function ($item) {
-                $answers = collect($item['answers'] ?? [])->map(fn ($a) => Str::limit(trim((string) $a), 250, ''))->filter()->unique()->values();
+                $answers = collect($item['answers'] ?? [])->map(fn($a) => Str::limit(trim((string) $a), 250, ''))->filter()->unique()->values();
 
                 return [
                     'question' => Str::limit(trim((string) ($item['question'] ?? '')), 2000, ''),
@@ -123,7 +129,7 @@ class AiService
                 ];
             })
             // Bỏ câu hỏng: thiếu nội dung, ít hơn 2 đáp án hoặc chỉ số đáp án đúng lệch
-            ->filter(fn ($q) => $q['question'] !== '' && count($q['answers']) >= 2 && $q['correct_index'] >= 0 && $q['correct_index'] < count($q['answers']))
+            ->filter(fn($q) => $q['question'] !== '' && count($q['answers']) >= 2 && $q['correct_index'] >= 0 && $q['correct_index'] < count($q['answers']))
             ->take($count)
             ->values()
             ->all();
@@ -137,13 +143,13 @@ class AiService
     public function writeCourse(User $user, string $title, string $keyPoints, ?string $category = null, ?string $level = null): array
     {
         $prompt = "Tiêu đề khoá học: {$title}\n"
-            .($category ? "Danh mục: {$category}\n" : '')
-            .($level ? "Trình độ: {$level}\n" : '')
-            ."Ý chính của giảng viên:\n".AiText::plain($keyPoints, 3000);
+            . ($category ? "Danh mục: {$category}\n" : '')
+            . ($level ? "Trình độ: {$level}\n" : '')
+            . "Ý chính của giảng viên:\n" . AiText::plain($keyPoints, 3000);
 
-        $response = $this->call($user, 'course_writer', fn () => (new CourseWriter)->prompt($prompt, timeout: $this->timeout()));
+        $response = $this->call($user, 'course_writer', fn() => (new CourseWriter)->prompt($prompt, timeout: $this->timeout()));
 
-        $list = fn ($items, int $max) => collect($items ?? [])->map(fn ($i) => Str::limit(trim((string) $i), 200, ''))->filter()->take($max)->values()->all();
+        $list = fn($items, int $max) => collect($items ?? [])->map(fn($i) => Str::limit(trim((string) $i), 200, ''))->filter()->take($max)->values()->all();
 
         return [
             'short_description' => Str::limit(trim((string) ($response['short_description'] ?? '')), 500, ''),
@@ -161,17 +167,17 @@ class AiService
      */
     public function summarizeLesson(Lesson $lesson): array
     {
-        $response = $this->call(null, 'summary', fn () => (new LessonSummarizer)->prompt(
-            "BÀI HỌC: {$lesson->title}\n\nNỘI DUNG:\n".AiText::plain($lesson->content, 15000)."\n\nTRANSCRIPT:\n".AiText::plain($lesson->transcript, 25000),
+        $response = $this->call(null, 'summary', fn() => (new LessonSummarizer)->prompt(
+            "BÀI HỌC: {$lesson->title}\n\nNỘI DUNG:\n" . AiText::plain($lesson->content, 15000) . "\n\nTRANSCRIPT:\n" . AiText::plain($lesson->transcript, 25000),
             timeout: $this->timeout(),
         ));
 
         return [
             'summary' => trim((string) ($response['summary'] ?? '')),
-            'key_points' => collect($response['key_points'] ?? [])->map(fn ($p) => trim((string) $p))->filter()->values()->all(),
+            'key_points' => collect($response['key_points'] ?? [])->map(fn($p) => trim((string) $p))->filter()->values()->all(),
             'flashcards' => collect($response['flashcards'] ?? [])
-                ->map(fn ($c) => ['front' => trim((string) ($c['front'] ?? '')), 'back' => trim((string) ($c['back'] ?? ''))])
-                ->filter(fn ($c) => $c['front'] !== '' && $c['back'] !== '')
+                ->map(fn($c) => ['front' => trim((string) ($c['front'] ?? '')), 'back' => trim((string) ($c['back'] ?? ''))])
+                ->filter(fn($c) => $c['front'] !== '' && $c['back'] !== '')
                 ->values()->all(),
         ];
     }
@@ -203,11 +209,28 @@ class AiService
         $queueStatus = Cache::get(SummarizeLesson::statusKey($lesson));
 
         return match (true) {
-            (bool) $lesson->ai_summary => ['status' => 'ready', 'summary' => $lesson->ai_summary],
-            ! $this->canSummarize($lesson) => ['status' => 'unavailable', 'message' => 'Bài học chưa có đủ nội dung để AI tóm tắt.'],
-            $queueStatus === 'failed' => ['status' => 'failed', 'message' => self::BUSY_MESSAGE],
-            $queueStatus === 'queued' => ['status' => 'pending'],
-            default => ['status' => 'none'],
+            (bool) $lesson->ai_summary => [
+                'status' => 'ready',
+                'summary' => $lesson->ai_summary,
+            ],
+
+            ! $this->canSummarize($lesson) => [
+                'status' => 'unavailable',
+                'message' => __('ai.summary.unavailable_description'),
+            ],
+
+            $queueStatus === 'failed' => [
+                'status' => 'failed',
+                'message' => __('ai.summary.error'),
+            ],
+
+            $queueStatus === 'queued' => [
+                'status' => 'pending',
+            ],
+
+            default => [
+                'status' => 'none',
+            ],
         };
     }
 
@@ -215,7 +238,7 @@ class AiService
     public function canSummarize(Lesson $lesson): bool
     {
         return $lesson->type !== 'quiz'
-            && mb_strlen(trim(strip_tags((string) $lesson->content).' '.$lesson->transcript)) >= 200;
+            && mb_strlen(trim(strip_tags((string) $lesson->content) . ' ' . $lesson->transcript)) >= 200;
     }
 
     /* ======================= 5. Embedding, tìm kiếm thông minh, gợi ý ======================= */
@@ -258,8 +281,8 @@ class AiService
         $threshold = (float) config('eduverse.ai.search_threshold');
 
         return $this->courseVectors()
-            ->map(fn (array $vector) => self::cosine($queryVector, $vector))
-            ->filter(fn (float $score) => $score >= $threshold)
+            ->map(fn(array $vector) => self::cosine($queryVector, $vector))
+            ->filter(fn(float $score) => $score >= $threshold)
             ->sortDesc()
             ->take($limit)
             ->all();
@@ -277,7 +300,7 @@ class AiService
             return collect();
         }
 
-        $ids = Cache::remember('ai_recommend_'.$user->id.'_'.md5(implode(',', $enrolledIds)), now()->addMinutes(30), function () use ($enrolledIds, $limit) {
+        $ids = Cache::remember('ai_recommend_' . $user->id . '_' . md5(implode(',', $enrolledIds)), now()->addMinutes(30), function () use ($enrolledIds, $limit) {
             $vectors = $this->courseVectors(includeUnpublished: true);
             $owned = $vectors->only($enrolledIds)->values();
             if ($owned->isEmpty()) {
@@ -288,7 +311,7 @@ class AiService
 
             return $this->courseVectors()
                 ->except($enrolledIds)
-                ->map(fn (array $vector) => self::cosine($profile, $vector))
+                ->map(fn(array $vector) => self::cosine($profile, $vector))
                 ->sortDesc()
                 ->take($limit)
                 ->keys()
@@ -300,7 +323,7 @@ class AiService
         }
 
         return $this->courses->publishedByIds($ids)
-            ->sortBy(fn (Course $course) => array_search($course->id, $ids))
+            ->sortBy(fn(Course $course) => array_search($course->id, $ids))
             ->values();
     }
 
@@ -311,11 +334,11 @@ class AiService
      */
     private function courseVectors(bool $includeUnpublished = false): Collection
     {
-        $all = Cache::remember(self::VECTORS_CACHE_KEY, now()->addMinutes(10), fn () => $this->embeddings->vectorsOfActiveCourses());
+        $all = Cache::remember(self::VECTORS_CACHE_KEY, now()->addMinutes(10), fn() => $this->embeddings->vectorsOfActiveCourses());
 
         return collect($all)
-            ->when(! $includeUnpublished, fn (Collection $rows) => $rows->where('published', true))
-            ->mapWithKeys(fn (array $row) => [$row['id'] => $row['vector']]);
+            ->when(! $includeUnpublished, fn(Collection $rows) => $rows->where('published', true))
+            ->mapWithKeys(fn(array $row) => [$row['id'] => $row['vector']]);
     }
 
     /** @return array<int, float> */
@@ -329,7 +352,7 @@ class AiService
             $pending->cache(60 * 60 * 24);
         }
 
-        $response = $this->call($user, 'embedding', fn () => $pending->generate());
+        $response = $this->call($user, 'embedding', fn() => $pending->generate());
 
         return $response->first();
     }
@@ -361,7 +384,7 @@ class AiService
             }
         }
 
-        return array_map(fn (float $value) => $value / count($vectors), $sum);
+        return array_map(fn(float $value) => $value / count($vectors), $sum);
     }
 
     /* ======================= 6. Kiểm duyệt nội dung ======================= */
@@ -374,9 +397,13 @@ class AiService
         if ($text === '' && $item instanceof Review) {
             $this->reviews->saveModeration($item, [
                 'sentiment' => match (true) {
-                    $item->rating >= 4 => 'positive', $item->rating === 3 => 'neutral', default => 'negative'
+                    $item->rating >= 4 => 'positive',
+                    $item->rating === 3 => 'neutral',
+                    default => 'negative'
                 },
-                'is_flagged' => false, 'flag_reason' => null, 'moderated_at' => now(),
+                'is_flagged' => false,
+                'flag_reason' => null,
+                'moderated_at' => now(),
             ]);
 
             return;
@@ -384,8 +411,8 @@ class AiService
 
         $kind = $item instanceof Review ? "Đánh giá khoá học ({$item->rating}/5 sao)" : 'Câu hỏi/trả lời trong thảo luận bài học';
 
-        $response = $this->call(null, 'moderation', fn () => (new ReviewModerator)->prompt(
-            "Loại nội dung: {$kind}\nNội dung:\n\"\"\"\n".Str::limit($text, 3000)."\n\"\"\"",
+        $response = $this->call(null, 'moderation', fn() => (new ReviewModerator)->prompt(
+            "Loại nội dung: {$kind}\nNội dung:\n\"\"\"\n" . Str::limit($text, 3000) . "\n\"\"\"",
             timeout: $this->timeout(),
         ));
 
@@ -411,7 +438,7 @@ class AiService
      */
     public function advise(?User $user, array $history, string $message): string
     {
-        $response = $this->call($user, 'advisor', fn () => (new CourseAdvisor($history))->prompt($message, timeout: $this->timeout()));
+        $response = $this->call($user, 'advisor', fn() => (new CourseAdvisor($history))->prompt($message, timeout: $this->timeout()));
 
         return trim($response->text);
     }

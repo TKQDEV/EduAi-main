@@ -15,17 +15,28 @@ if (! function_exists('vnd')) {
      */
     function vnd(int|float|null $amount): string
     {
-        return number_format((float) $amount, 0, ',', '.').'đ';
+        $locale = app()->getLocale();
+
+        return $locale === 'vi'
+            ? number_format((float) $amount, 0, ',', '.') . 'đ'
+            : number_format((float) $amount, 0, '.', ',') . ' VND';
     }
 }
 
 if (! function_exists('format_duration')) {
     /**
-     * Đổi số giây thành chuỗi dễ đọc: 5400 -> "1 giờ 30 phút", 330 -> "5:30".
+     * Đổi số giây thành chuỗi thời lượng theo ngôn ngữ hiện tại.
+     *
+     * Ví dụ:
+     * VI: 5400 -> 1 giờ 30 phút
+     * EN: 5400 -> 1 hour 30 minutes
+     *
+     * $long = false: giữ định dạng đồng hồ HH:MM:SS.
      */
     function format_duration(?int $seconds, bool $long = true): string
     {
-        $seconds = (int) $seconds;
+        $seconds = max(0, (int) $seconds);
+
         $hours = intdiv($seconds, 3600);
         $minutes = intdiv($seconds % 3600, 60);
 
@@ -38,10 +49,32 @@ if (! function_exists('format_duration')) {
         }
 
         if ($hours > 0) {
-            return $minutes > 0 ? "{$hours} giờ {$minutes} phút" : "{$hours} giờ";
+            $hourKey = $hours === 1
+                ? 'course.duration.hour'
+                : 'course.duration.hours';
+
+            $parts = [
+                __($hourKey, ['count' => $hours]),
+            ];
+
+            if ($minutes > 0) {
+                $minuteKey = $minutes === 1
+                    ? 'course.duration.minute'
+                    : 'course.duration.minutes';
+
+                $parts[] = __($minuteKey, ['count' => $minutes]);
+            }
+
+            return implode(' ', $parts);
         }
 
-        return max($minutes, 1).' phút';
+        $minutes = max($minutes, 1);
+
+        $minuteKey = $minutes === 1
+            ? 'course.duration.minute'
+            : 'course.duration.minutes';
+
+        return __($minuteKey, ['count' => $minutes]);
     }
 }
 
@@ -60,7 +93,7 @@ if (! function_exists('initials')) {
         $first = mb_substr($parts[0], 0, 1);
         $last = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
 
-        return mb_strtoupper($first.$last);
+        return mb_strtoupper($first . $last);
     }
 }
 

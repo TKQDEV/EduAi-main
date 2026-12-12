@@ -25,7 +25,7 @@ class OrderController extends Controller
         return view('student.orders.index', $this->orders->history($request->user(), $request->status()));
     }
 
-    /** Chi tiết đơn / hoá đơn (in được) */
+    /** Chi tiết đơn / hoá đơn (in được). */
     public function show(Order $order): View
     {
         Gate::authorize('view', $order);
@@ -33,7 +33,7 @@ class OrderController extends Controller
         return view('student.orders.show', ['order' => $this->orders->detail($order)]);
     }
 
-    /** Tải hoá đơn PDF (chỉ đơn đã thanh toán) */
+    /** Tải hoá đơn PDF (chỉ đơn đã thanh toán). */
     public function invoice(Order $order): Response
     {
         Gate::authorize('view', $order);
@@ -41,13 +41,13 @@ class OrderController extends Controller
         return $this->orders->invoice($order);
     }
 
-    /** Thanh toán lại đơn đang chờ / thất bại */
+    /** Thanh toán lại đơn đang chờ / thất bại. */
     public function pay(Request $request, Order $order): RedirectResponse
     {
         Gate::authorize('pay', $order);
 
         if ($reason = $this->checkout->retryBlocker($order)) {
-            return back()->with('warning', 'Không thể thanh toán lại đơn này. '.$reason);
+            return back()->with('warning', __('payment.errors.retry_blocked', ['reason' => $reason]));
         }
 
         return redirect()->away($this->checkout->retryPayment($order, $request->ip()));

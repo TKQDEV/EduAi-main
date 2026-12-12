@@ -46,28 +46,48 @@ class CartController extends Controller
     {
         $this->cart->remove($request->user(), $course);
 
-        return back()->with('success', 'Đã xoá khoá học khỏi giỏ hàng.');
+        return back()->with(
+            'success',
+            __('cart.messages.removed')
+        );
     }
 
-    /** Chuyển khoá học từ giỏ sang danh sách yêu thích ("Để dành mua sau") */
     public function moveToWishlist(Request $request, Course $course): RedirectResponse
     {
         $this->cart->moveToWishlist($request->user(), $course);
 
-        return back()->with('success', 'Đã chuyển khoá học sang danh sách yêu thích.');
+        return back()->with(
+            'success',
+            __('cart.messages.moved_to_wishlist')
+        );
     }
 
     public function applyCoupon(ApplyCouponRequest $request): RedirectResponse
     {
-        ['coupon' => $coupon, 'discount' => $discount] = $this->cart->applyCoupon($request->user(), $request->validated('coupon'));
+        [
+            'coupon' => $coupon,
+            'discount' => $discount,
+        ] = $this->cart->applyCoupon(
+            $request->user(),
+            $request->validated('coupon')
+        );
 
-        return back()->with('success', "Đã áp dụng mã {$coupon->code}: giảm ".vnd($discount).'.');
+        return back()->with(
+            'success',
+            __('cart.messages.coupon_applied', [
+                'code' => $coupon->code,
+                'discount' => vnd($discount),
+            ])
+        );
     }
 
     public function removeCoupon(): RedirectResponse
     {
         $this->cart->removeCoupon();
 
-        return back()->with('info', 'Đã gỡ mã giảm giá.');
+        return back()->with(
+            'info',
+            __('cart.messages.coupon_removed')
+        );
     }
 }

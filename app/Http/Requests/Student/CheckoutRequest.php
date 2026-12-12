@@ -22,13 +22,15 @@ class CheckoutRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'payment_method' => 'phương thức thanh toán',
-            'terms' => 'điều khoản sử dụng',
+            'payment_method' => __('checkout.validation.payment_method'),
+            'terms' => __('checkout.validation.terms'),
         ];
     }
 
     public function messages(): array
     {
-        return ['terms.accepted' => 'Vui lòng đồng ý với điều khoản sử dụng trước khi thanh toán.'];
+        return [
+            'terms.accepted' => __('checkout.validation.terms_accepted'),
+        ];
     }
 }

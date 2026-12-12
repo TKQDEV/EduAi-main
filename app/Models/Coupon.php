@@ -12,8 +12,16 @@ class Coupon extends Model
     use HasFactory;
 
     protected $fillable = [
-        'code', 'description', 'type', 'value', 'max_discount', 'min_order',
-        'max_uses', 'starts_at', 'expires_at', 'is_active',
+        'code',
+        'description',
+        'type',
+        'value',
+        'max_discount',
+        'min_order',
+        'max_uses',
+        'starts_at',
+        'expires_at',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -33,7 +41,7 @@ class Coupon extends Model
     protected static function booted(): void
     {
         // Mã giảm giá luôn lưu chữ in hoa
-        static::saving(fn (Coupon $c) => $c->code = mb_strtoupper(trim($c->code)));
+        static::saving(fn(Coupon $c) => $c->code = mb_strtoupper(trim($c->code)));
     }
 
     public function orders(): HasMany
@@ -45,9 +53,9 @@ class Coupon extends Model
     public function scopeUsable(Builder $query): Builder
     {
         return $query->where('is_active', true)
-            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
-            ->where(fn ($q) => $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses'));
+            ->where(fn($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
+            ->where(fn($q) => $q->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses'));
     }
 
     public function isUsable(): bool
@@ -78,6 +86,12 @@ class Coupon extends Model
 
     public function label(): string
     {
-        return $this->type === 'percent' ? "Giảm {$this->value}%" : 'Giảm '.vnd($this->value);
+        return $this->type === 'percent'
+            ? __('coupon.discount.percent', [
+                'value' => $this->value,
+            ])
+            : __('coupon.discount.fixed', [
+                'amount' => vnd($this->value),
+            ]);
     }
 }

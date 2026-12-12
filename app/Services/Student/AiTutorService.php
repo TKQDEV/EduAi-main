@@ -47,7 +47,7 @@ class AiTutorService
         } catch (Throwable $e) {
             report($e);
 
-            throw new HttpResponseException(response()->json(['message' => AiService::BUSY_MESSAGE], 503));
+            throw new HttpResponseException(response()->json(['message' => AiService::busyMessage()], 503));
         }
 
         return response()->stream(fn () => yield from $this->events($user, $stream), headers: [
@@ -114,7 +114,7 @@ class AiTutorService
         } catch (Throwable $e) {
             report($e);
             $this->ai->log($user, 'tutor', null, success: false);
-            yield $this->sse(['type' => 'error', 'message' => AiService::BUSY_MESSAGE]);
+            yield $this->sse(['type' => 'error', 'message' => AiService::busyMessage()]);
         }
     }
 

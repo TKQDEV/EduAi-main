@@ -38,7 +38,7 @@ class AdvisorService
         try {
             $reply = $this->ai->advise($user, $history, $message);
         } catch (Throwable) {
-            throw new BusinessException(AiService::BUSY_MESSAGE, 503);
+            throw new BusinessException(AiService::busyMessage(), 503);
         }
 
         $history[] = ['role' => 'user', 'content' => $message];

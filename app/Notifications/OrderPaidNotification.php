@@ -20,10 +20,10 @@ class OrderPaidNotification extends Notification
 
     public function toMail(object $notifiable): OrderPaidMail
     {
-        return (new OrderPaidMail($this->order))->to($notifiable->email, $notifiable->name);
+        return (new OrderPaidMail($this->order))
+            ->to($notifiable->email, $notifiable->name);
     }
 
-    /** Dữ liệu lưu vào bảng notifications (hiển thị ở chuông thông báo) */
     public function toArray(object $notifiable): array
     {
         $count = $this->order->items->count();
@@ -31,8 +31,12 @@ class OrderPaidNotification extends Notification
         return [
             'type' => 'order_paid',
             'icon' => 'receipt',
-            'title' => 'Thanh toán thành công',
-            'message' => "Đơn hàng {$this->order->code} ({$count} khoá học, ".vnd($this->order->total).') đã được xác nhận. Chúc bạn học tốt!',
+            'title' => __('notifications.events.order_paid.title'),
+            'message' => __('notifications.events.order_paid.message', [
+                'code' => $this->order->code,
+                'count' => $count,
+                'amount' => vnd($this->order->total),
+            ]),
             'url' => route('orders.show', $this->order),
         ];
     }

@@ -14,7 +14,7 @@ class CouponRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $int = fn ($v) => ($v === null || $v === '') ? null : (int) preg_replace('/\D/', '', (string) $v);
+        $int = fn($v) => ($v === null || $v === '') ? null : (int) preg_replace('/\D/', '', (string) $v);
 
         $this->merge([
             'code' => mb_strtoupper(trim((string) $this->input('code'))),
@@ -37,32 +37,59 @@ class CouponRequest extends FormRequest
             'value' => ['required', 'integer', 'min:1', $this->input('type') === 'percent' ? 'max:100' : 'max:50000000'],
             'max_discount' => ['nullable', 'integer', 'min:1000', Rule::prohibitedIf($this->input('type') === 'fixed')],
             'min_order' => ['integer', 'min:0', 'max:100000000'],
-            'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000', 'gte:'.($coupon?->used_count ?? 0)],
+            'max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000', 'gte:' . ($coupon?->used_count ?? 0)],
             'starts_at' => ['nullable', 'date'],
-            'expires_at' => array_values(array_filter(['nullable', 'date',
+            'expires_at' => array_values(array_filter([
+                'nullable',
+                'date',
                 $this->filled('starts_at') ? 'after:starts_at' : null,
-                $coupon ? null : 'after:now'])),
+                $coupon ? null : 'after:now'
+            ])),
             'is_active' => ['boolean'],
         ];
     }
 
     public function attributes(): array
     {
-        return [
-            'code' => 'mã giảm giá', 'description' => 'mô tả', 'type' => 'loại giảm', 'value' => 'giá trị giảm',
-            'max_discount' => 'giảm tối đa', 'min_order' => 'đơn tối thiểu', 'max_uses' => 'số lượt dùng',
-            'starts_at' => 'ngày bắt đầu', 'expires_at' => 'ngày hết hạn',
+        $keys = [
+            'code',
+            'description',
+            'type',
+            'value',
+            'max_discount',
+            'min_order',
+            'max_uses',
+            'starts_at',
+            'expires_at',
         ];
+
+        return collect($keys)
+            ->mapWithKeys(fn($key) => [
+                $key => __("validation.attributes.{$key}"),
+            ])
+            ->all();
     }
 
     public function messages(): array
     {
         return [
-            'code.regex' => 'Mã chỉ gồm chữ in hoa không dấu, số, dấu gạch ngang hoặc gạch dưới.',
-            'value.max' => $this->input('type') === 'percent' ? 'Giảm theo % tối đa 100%.' : 'Giá trị giảm quá lớn.',
-            'max_discount.prohibited' => 'Chỉ đặt mức giảm tối đa cho mã giảm theo %.',
-            'max_uses.gte' => 'Số lượt dùng không được nhỏ hơn số lượt đã dùng.',
-            'expires_at.after' => $this->filled('starts_at') ? 'Ngày hết hạn phải sau ngày bắt đầu.' : 'Ngày hết hạn phải ở tương lai.',
+            'code.regex' => __('validation.custom.eduverse.coupon.code.regex'),
+
+            'value.max' => $this->input('type') === 'percent'
+                ? __('validation.custom.eduverse.coupon.value.max_percent')
+                : __('validation.custom.eduverse.coupon.value.max_amount'),
+
+            'max_discount.prohibited' => __(
+                'validation.custom.eduverse.coupon.max_discount.prohibited'
+            ),
+
+            'max_uses.gte' => __(
+                'validation.custom.eduverse.coupon.max_uses.gte'
+            ),
+
+            'expires_at.after' => $this->filled('starts_at')
+                ? __('validation.custom.eduverse.coupon.expires_at.after_start')
+                : __('validation.custom.eduverse.coupon.expires_at.after_future'),
         ];
     }
 }

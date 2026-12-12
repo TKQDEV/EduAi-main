@@ -23,13 +23,33 @@ class CouponService
         $coupon = $this->coupons->findByCode(mb_strtoupper(trim($code)));
 
         $error = match (true) {
-            ! $coupon => 'Mã giảm giá không tồn tại.',
-            ! $coupon->is_active => 'Mã giảm giá đã ngừng áp dụng.',
-            $coupon->starts_at && $coupon->starts_at->isFuture() => 'Mã giảm giá chưa đến thời gian áp dụng (từ '.$coupon->starts_at->format('d/m/Y').').',
-            $coupon->expires_at && $coupon->expires_at->isPast() => 'Mã giảm giá đã hết hạn.',
-            ! is_null($coupon->max_uses) && $coupon->used_count >= $coupon->max_uses => 'Mã giảm giá đã hết lượt sử dụng.',
-            $subtotal <= 0 => 'Giỏ hàng trống, chưa thể áp mã.',
-            $subtotal < $coupon->min_order => 'Mã này áp dụng cho đơn từ '.vnd($coupon->min_order).'.',
+            ! $coupon =>
+            __('coupon.errors.not_found'),
+
+            ! $coupon->is_active =>
+            __('coupon.errors.inactive'),
+
+            $coupon->starts_at && $coupon->starts_at->isFuture() =>
+            __('coupon.errors.not_started', [
+                'date' => app()->getLocale() === 'vi'
+                    ? $coupon->starts_at->format('d/m/Y')
+                    : $coupon->starts_at->locale('en')->translatedFormat('M j, Y'),
+            ]),
+
+            $coupon->expires_at && $coupon->expires_at->isPast() =>
+            __('coupon.errors.expired'),
+
+            ! is_null($coupon->max_uses) && $coupon->used_count >= $coupon->max_uses =>
+            __('coupon.errors.exhausted'),
+
+            $subtotal <= 0 =>
+            __('coupon.errors.empty_cart'),
+
+            $subtotal < $coupon->min_order =>
+            __('coupon.errors.minimum_order', [
+                'amount' => vnd($coupon->min_order),
+            ]),
+
             default => null,
         };
 
@@ -50,7 +70,10 @@ class CouponService
         try {
             return [$this->validate($code, $subtotal), null];
         } catch (ValidationException $e) {
-            return [null, $e->errors()['coupon'][0] ?? 'Mã giảm giá không hợp lệ.'];
+            return [
+                null,
+                $e->errors()['coupon'][0] ?? __('coupon.errors.invalid'),
+            ];
         }
     }
 

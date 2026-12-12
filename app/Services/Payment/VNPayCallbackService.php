@@ -8,10 +8,7 @@ use App\Services\CheckoutService;
 use App\Services\VNPayService;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Xử lý dữ liệu VNPay gửi về (Return URL, IPN) và cổng thanh toán giả lập.
- * Chữ ký luôn được kiểm tra bằng VNPayService trước khi đụng tới đơn hàng.
- */
+/** Xử lý Return URL, IPN và luồng cổng giả lập VNPay. */
 class VNPayCallbackService
 {
     public function __construct(
@@ -21,48 +18,55 @@ class VNPayCallbackService
     ) {}
 
     /**
-     * Return URL: chỉ hiển thị kết quả; việc xác nhận đơn do IPN đảm nhiệm
-     * (trừ khi bật vnpay.confirm_on_return cho môi trường localhost).
+     * Return URL: chỉ xác nhận tại đây khi bật rõ ràng vnpay.confirm_on_return.
+     * Trong production, IPN là nguồn xác nhận chính thức.
      *
      * @param  array<string, mixed>  $params
-     * @return array{url: string, error: ?string} trang chuyển tới + thông báo lỗi (nếu có)
+     * @return array{url: string, error: ?string}
      */
     public function handleReturn(array $params): array
     {
-        if (! $this->vnpay->verify($params)) {
-            return ['url' => route('orders.index'), 'error' => 'Dữ liệu thanh toán không hợp lệ (sai chữ ký).'];
+        if (! $this->vnpay->verify($params) || ! $this->merchantMatches($params)) {
+            return [
+                'url' => route('orders.index'),
+                'error' => __('payment.errors.invalid_signature'),
+            ];
         }
 
         $order = $this->orders->findByCode((string) ($params['vnp_TxnRef'] ?? ''));
 
         if (! $order || ! $this->amountMatches($order, $params)) {
-            return ['url' => route('orders.index'), 'error' => 'Không tìm thấy đơn hàng tương ứng hoặc số tiền không khớp.'];
+            return [
+                'url' => route('orders.index'),
+                'error' => __('payment.errors.order_amount_mismatch'),
+            ];
         }
 
         if ($this->vnpay->isSuccess($params)) {
-            if (config('vnpay.confirm_on_return')) {
+            if (config('vnpay.confirm_on_return', false)) {
                 $this->checkout->markPaid($order, $params);
             }
 
             return ['url' => route('checkout.result', $order), 'error' => null];
         }
 
-        $this->checkout->markFailed($order, $params);
+        // Mã 07 có thể đã trừ tiền nhưng bị cảnh báo rủi ro: giữ đơn pending để đối soát,
+        // không mở nút thanh toán lại khiến người dùng có nguy cơ bị trừ tiền lần nữa.
+        if (($params['vnp_ResponseCode'] ?? null) !== '07') {
+            $this->checkout->markFailed($order, $params);
+        }
 
-        return ['url' => route('checkout.result', $order), 'error' => VNPayService::message($params['vnp_ResponseCode'] ?? null)];
+        return [
+            'url' => route('checkout.result', $order),
+            'error' => VNPayService::message($params['vnp_ResponseCode'] ?? null),
+        ];
     }
 
-    /**
-     * IPN: xử lý dữ liệu VNPay gọi server-to-server, trả về mã phản hồi {RspCode, Message} theo đặc tả VNPay.
-     * Đây là nơi chính thức chuyển đơn sang "đã thanh toán".
-     *
-     * @param  array<string, mixed>  $params
-     * @return array{RspCode: string, Message: string}
-     */
+    /** IPN: trả về mã phản hồi cố định theo giao thức VNPay, không dịch các Message này. */
     public function handleIpn(array $params): array
     {
         try {
-            if (! $this->vnpay->verify($params)) {
+            if (! $this->vnpay->verify($params) || ! $this->merchantMatches($params)) {
                 return ['RspCode' => '97', 'Message' => 'Invalid signature'];
             }
 
@@ -82,48 +86,59 @@ class VNPayCallbackService
 
             if ($this->vnpay->isSuccess($params)) {
                 $this->checkout->markPaid($order, $params);
-            } else {
+            } elseif (($params['vnp_ResponseCode'] ?? null) !== '07') {
+                // Mã 07 cần giữ pending để đối soát vì phía ngân hàng có thể đã trừ tiền.
                 $this->checkout->markFailed($order, $params);
             }
 
             return ['RspCode' => '00', 'Message' => 'Confirm Success'];
         } catch (\Throwable $e) {
-            Log::error('VNPay IPN lỗi', ['error' => $e->getMessage(), 'params' => $params]);
+            Log::error('VNPay IPN error', ['error' => $e->getMessage(), 'params' => $params]);
 
             return ['RspCode' => '99', 'Message' => 'Unknown error'];
         }
     }
 
-    /**
-     * Dữ liệu trang cổng giả lập.
-     *
-     * @param  array<string, mixed>  $params
-     * @return array{params: array<string, mixed>, valid: bool, order: ?Order, amount: int|float}
-     */
+    /** Dữ liệu trang cổng giả lập. */
     public function mockPage(array $params): array
     {
-        $valid = $this->vnpay->verify($params);
-        $order = $valid ? $this->orders->findByCode((string) ($params['vnp_TxnRef'] ?? ''), ['items']) : null;
+        $signatureValid = $this->vnpay->verify($params)
+            && $this->merchantMatches($params);
+        $order = $signatureValid
+            ? $this->orders->findByCode((string) ($params['vnp_TxnRef'] ?? ''), ['items'])
+            : null;
+        $valid = $order && $this->amountMatches($order, $params);
 
         return [
             'params' => $params,
-            'valid' => $valid && $order,
-            'order' => $order,
-            'amount' => (int) ($params['vnp_Amount'] ?? 0) / 100,
+            'valid' => (bool) $valid,
+            'order' => $valid ? $order : null,
+            'amount' => $valid ? ((int) $params['vnp_Amount'] / 100) : 0,
         ];
     }
 
-    /**
-     * Người dùng chọn kết quả ở cổng giả lập: gửi IPN nội bộ rồi trả về Return URL như VNPay thật.
-     *
-     * @param  mixed  $params  tham số gốc đã ký của URL thanh toán
-     * @param  string  $result  success | cancel | insufficient
-     */
+    /** Người dùng chọn kết quả ở cổng giả lập: gọi IPN nội bộ rồi chuyển về Return URL. */
     public function mockSubmit(mixed $params, string $result, string $bank): string
     {
-        abort_unless(is_array($params) && $this->vnpay->verify($params), 400, 'Chữ ký không hợp lệ.');
+        abort_unless(
+            is_array($params)
+                && $this->vnpay->verify($params)
+                && $this->merchantMatches($params),
+            400,
+            __('payment.errors.invalid_signature')
+        );
 
-        $code = ['success' => '00', 'cancel' => '24', 'insufficient' => '51'][$result];
+        $order = $this->orders->findByCode((string) ($params['vnp_TxnRef'] ?? ''));
+
+        abort_unless(
+            $order && $this->amountMatches($order, $params),
+            400,
+            __('payment.errors.order_amount_mismatch')
+        );
+
+        $codes = ['success' => '00', 'cancel' => '24', 'insufficient' => '51'];
+        abort_unless(isset($codes[$result]), 422);
+        $code = $codes[$result];
 
         $response = $this->vnpay->sign([
             'vnp_Amount' => $params['vnp_Amount'],
@@ -139,15 +154,34 @@ class VNPayCallbackService
             'vnp_TxnRef' => $params['vnp_TxnRef'],
         ]);
 
-        // Giả lập VNPay gọi IPN về hệ thống trước khi chuyển hướng trình duyệt
+        // Giả lập VNPay gọi IPN nội bộ trước khi chuyển hướng trình duyệt.
         $this->handleIpn($response);
 
         return route('payment.vnpay.return', $response);
     }
 
-    /** Số tiền VNPay gửi về (× 100) khớp tổng đơn */
+    private function merchantMatches(array $params): bool
+    {
+        $merchantCode = $params['vnp_TmnCode'] ?? null;
+
+        return is_string($merchantCode)
+            && $merchantCode !== ''
+            && hash_equals($this->vnpay->tmnCode(), $merchantCode);
+    }
+
+    /** VNPay gửi số tiền theo đơn vị × 100; chỉ chấp nhận chuỗi số nguyên hợp lệ. */
     private function amountMatches(Order $order, array $params): bool
     {
-        return (int) ($params['vnp_Amount'] ?? 0) === $order->total * 100;
+        $amount = $params['vnp_Amount'] ?? null;
+
+        if (! is_string($amount) && ! is_int($amount)) {
+            return false;
+        }
+
+        if (! preg_match('/\A[0-9]+\z/', (string) $amount)) {
+            return false;
+        }
+
+        return (int) $amount === ((int) $order->total * 100);
     }
 }

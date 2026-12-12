@@ -8,8 +8,34 @@
  * API key không bao giờ nằm ở trình duyệt: mọi lệnh gọi đi qua server.
  * --------------------------------------------------------- */
 
-const csrf = () => document.querySelector('meta[name=csrf-token]').content;
-const BUSY = 'Trợ lý AI đang bận, vui lòng thử lại sau ít phút.';
+// Translation strings are injected by Laravel in layouts/partials/head.blade.php.
+const aiTranslations = () => window.__APP_TRANSLATIONS__?.ai ?? {};
+
+const aiText = (key, fallback) => {
+    const value = key
+        .split('.')
+        .reduce((current, part) => current?.[part], aiTranslations());
+
+    return typeof value === 'string' && value.trim() ? value : fallback;
+};
+
+const csrf = () => {
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+
+    if (!token) {
+        throw new Error(aiText(
+            'session_expired',
+            'Your session has expired. Please reload the page and try again.'
+        ));
+    }
+
+    return token;
+};
+
+const busyMessage = () => aiText(
+    'busy',
+    'The AI assistant is busy. Please try again in a few minutes.'
+);
 
 /** Render Markdown an toàn: marked + DOMPurify (tải động để không làm nặng các trang khác) */
 let renderer = null;
@@ -38,7 +64,7 @@ async function postJson(url, body, method = 'POST') {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
         const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
-        throw new Error(firstError || data.message || BUSY);
+        throw new Error(firstError || data.message || busyMessage());
     }
     return data;
 }
@@ -103,14 +129,14 @@ export default function registerAi(Alpine) {
 
                 if (!res.ok || !res.body) {
                     const data = await res.json().catch(() => ({}));
-                    throw new Error(data.errors?.message?.[0] || data.message || BUSY);
+                    throw new Error(data.errors?.message?.[0] || data.message || busyMessage());
                 }
 
                 // Đọc từng sự kiện "data: {...}\n\n" của Server-Sent Events
                 const reader = res.body.getReader();
                 const decoder = new TextDecoder();
                 let buffer = '';
-                for (;;) {
+                for (; ;) {
                     const { value, done } = await reader.read();
                     if (done) break;
                     buffer += decoder.decode(value, { stream: true });
@@ -120,10 +146,10 @@ export default function registerAi(Alpine) {
                 }
                 if (buffer.trim()) this.handleEvent(buffer, index);
 
-                if (!this.messages[index].content) throw new Error(BUSY);
+                if (!this.messages[index].content) throw new Error(busyMessage());
             } catch (e) {
                 this.messages[index].error = true;
-                this.messages[index].content = e.message || BUSY;
+                this.messages[index].content = e.message || busyMessage();
                 this.messages[index].html = this.md(this.messages[index].content);
             } finally {
                 this.busy = false;
@@ -149,7 +175,7 @@ export default function registerAi(Alpine) {
                 msg.html = this.md(msg.content);
                 this.scroll();
             } else if (event.type === 'error') {
-                throw new Error(event.message || BUSY);
+                throw new Error(event.message || busyMessage());
             }
         },
 
@@ -224,7 +250,7 @@ export default function registerAi(Alpine) {
         },
 
         async reset() {
-            await postJson(config.resetUrl, null, 'DELETE').catch(() => {});
+            await postJson(config.resetUrl, null, 'DELETE').catch(() => { });
             this.messages = [{ role: 'assistant', html: this.md(config.greeting) }];
         },
 
@@ -238,42 +264,130 @@ export default function registerAi(Alpine) {
 
     /* ================= Tóm tắt bài học + flashcard ================= */
     Alpine.data('aiSummary', (config) => ({
-        status: config.initial?.status || 'none', // none | pending | ready | failed | unavailable
+        status: config.initial?.status || 'none',
         summary: config.initial?.summary || null,
         message: config.initial?.message || '',
         card: 0,
         flipped: false,
         timer: null,
+        destroyed: false,
 
         init() {
-            if (this.status === 'pending') this.poll();
+            if (this.status === 'pending') {
+                this.poll();
+            }
+        },
+
+        destroy() {
+            this.destroyed = true;
+            this.clearPolling();
+        },
+
+        clearPolling() {
+            if (this.timer !== null) {
+                clearTimeout(this.timer);
+                this.timer = null;
+            }
+        },
+
+        fail(message) {
+            this.clearPolling();
+            this.status = 'failed';
+            this.message = message || config.messages?.error || 'Unable to generate the summary.';
         },
 
         async generate() {
+            if (this.destroyed || this.status === 'pending') return;
+
+            this.clearPolling();
+
             this.status = 'pending';
+            this.message = '';
+            this.card = 0;
+            this.flipped = false;
+
             try {
-                this.apply(await postJson(config.generateUrl, {}));
-            } catch (e) {
-                this.status = 'failed';
-                this.message = e.message;
+                const data = await postJson(config.generateUrl, {});
+
+                if (this.destroyed) return;
+
+                this.apply(data);
+            } catch (error) {
+                if (this.destroyed) return;
+
+                const message = error instanceof TypeError
+                    ? config.messages?.networkError
+                    : error.message;
+
+                this.fail(message || config.messages?.error);
             }
         },
 
         apply(data) {
+            const validStatuses = [
+                'none',
+                'pending',
+                'ready',
+                'failed',
+                'unavailable',
+            ];
+
+            if (
+                !data ||
+                !validStatuses.includes(data.status) ||
+                (data.status === 'ready' && !data.summary)
+            ) {
+                this.fail(config.messages?.invalidResponse);
+                return;
+            }
+
+            this.clearPolling();
+
             this.status = data.status;
             this.summary = data.summary || null;
             this.message = data.message || '';
-            if (this.status === 'pending') this.poll();
+
+            // Reset flashcard when a new result is loaded.
+            this.card = 0;
+            this.flipped = false;
+
+            if (this.status === 'pending') {
+                this.poll();
+            }
         },
 
         poll() {
-            clearTimeout(this.timer);
+            this.clearPolling();
+
+            if (this.destroyed || this.status !== 'pending') return;
+
             this.timer = setTimeout(async () => {
+                this.timer = null;
+
+                if (this.destroyed || this.status !== 'pending') return;
+
                 try {
-                    const res = await fetch(config.url, { headers: { Accept: 'application/json' } });
-                    this.apply(await res.json());
+                    const res = await fetch(config.url, {
+                        headers: {
+                            Accept: 'application/json',
+                        },
+                    });
+
+                    const data = await res.json().catch(() => null);
+
+                    if (this.destroyed) return;
+
+                    if (!res.ok) {
+                        this.fail(data?.message || config.messages?.error);
+                        return;
+                    }
+
+                    this.apply(data);
                 } catch {
-                    this.poll();
+                    // Temporary network error: keep waiting and retry.
+                    if (!this.destroyed && this.status === 'pending') {
+                        this.poll();
+                    }
                 }
             }, 3000);
         },
@@ -284,6 +398,7 @@ export default function registerAi(Alpine) {
 
         go(step) {
             if (!this.cards.length) return;
+
             this.flipped = false;
             this.card = (this.card + step + this.cards.length) % this.cards.length;
         },
@@ -364,7 +479,13 @@ export default function registerAi(Alpine) {
             // Form ở bước 2 lắng nghe sự kiện này để điền mô tả, "Bạn sẽ học được gì" và yêu cầu
             window.dispatchEvent(new CustomEvent('ai-course-content', { detail: this.result }));
             this.open = false;
-            window.toast?.('Đã điền nội dung do AI gợi ý. Hãy đọc lại, chỉnh sửa rồi bấm Lưu.', 'success');
+            window.toast?.(
+                aiText(
+                    'writer.content_applied',
+                    'AI-suggested content has been inserted. Review and edit it before saving.'
+                ),
+                'success'
+            );
         },
     }));
 }

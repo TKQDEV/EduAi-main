@@ -20,7 +20,7 @@ class OrderPaidMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "[EduVerse] Xác nhận thanh toán đơn hàng {$this->order->code}");
+        return new Envelope(subject: __('notifications.mail.order_paid.subject', ['code' => $this->order->code]));
     }
 
     public function content(): Content

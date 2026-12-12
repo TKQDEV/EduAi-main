@@ -63,7 +63,7 @@ Alpine.directive('count-up', (el, { expression }) => {
  * Nút yêu thích (thẻ khoá học, trang chi tiết):
  * <div x-data="wishlist(12, false)"> ... @click="toggle()" ... :class="wish && '...'"
  * --------------------------------------------------------- */
-Alpine.data('wishlist', (courseId, initial = false) => ({
+Alpine.data('wishlist', (courseId, initial = false, messages = {}, urls = {}) => ({
     wish: initial,
     busy: false,
     hover: false,
@@ -71,7 +71,7 @@ Alpine.data('wishlist', (courseId, initial = false) => ({
         if (this.busy) return;
         this.busy = true;
         try {
-            const res = await fetch(`/wishlist/toggle/${courseId}`, {
+            const res = await fetch(urls.toggleUrl || `/wishlist/toggle/${courseId}`, {
                 method: 'POST',
                 headers: {
                     'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
@@ -79,16 +79,25 @@ Alpine.data('wishlist', (courseId, initial = false) => ({
                 },
             });
             if (res.status === 401) {
-                window.location = '/login';
+                window.location = urls.loginUrl || '/login';
                 return;
             }
             if (!res.ok) throw new Error();
             const data = await res.json();
             this.wish = data.wishlisted;
-            window.toast(this.wish ? 'Đã thêm vào danh sách yêu thích' : 'Đã bỏ khỏi danh sách yêu thích');
+
+            const message = this.wish
+                ? messages.added
+                : messages.removed;
+
+            window.toast(message);
+
             this.$dispatch('wishlist-updated', data);
         } catch {
-            window.toast('Không thể cập nhật yêu thích, vui lòng thử lại.', 'error');
+            window.toast(
+                messages.error || 'Unable to update wishlist. Please try again.',
+                'error'
+            );
         } finally {
             this.busy = false;
         }

@@ -25,6 +25,8 @@ class RepositoryServiceProvider extends ServiceProvider
         Contracts\CourseRepositoryInterface::class => Eloquent\CourseRepository::class,
         Contracts\EnrollmentRepositoryInterface::class => Eloquent\EnrollmentRepository::class,
         Contracts\InstructorRequestRepositoryInterface::class => Eloquent\InstructorRequestRepository::class,
+        Contracts\LanguageRepositoryInterface::class => Eloquent\LanguageRepository::class,
+        Contracts\TranslationRepositoryInterface::class => Eloquent\TranslationRepository::class,
         Contracts\LessonProgressRepositoryInterface::class => Eloquent\LessonProgressRepository::class,
         Contracts\LessonRepositoryInterface::class => Eloquent\LessonRepository::class,
         Contracts\NoteRepositoryInterface::class => Eloquent\NoteRepository::class,

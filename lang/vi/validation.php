@@ -112,6 +112,8 @@ return [
     'required' => 'Vui lòng nhập :attribute.',
     'required_array_keys' => ':Attribute phải chứa các mục: :values.',
     'required_if' => 'Vui lòng nhập :attribute khi :other là :value.',
+    'required_if_accepted' => 'Vui lòng nhập :attribute khi :other được chấp nhận.',
+    'required_if_declined' => 'Vui lòng nhập :attribute khi :other bị từ chối.',
     'required_unless' => 'Vui lòng nhập :attribute trừ khi :other là :values.',
     'required_with' => 'Vui lòng nhập :attribute khi có :values.',
     'required_with_all' => 'Vui lòng nhập :attribute khi có :values.',
@@ -134,9 +136,141 @@ return [
     'ulid' => ':Attribute phải là ULID hợp lệ.',
     'uuid' => ':Attribute phải là UUID hợp lệ.',
 
+    'any_of' => ':Attribute không khớp với bất kỳ điều kiện nào được yêu cầu.',
+    'array_keys' => ':Attribute phải chứa các khóa hợp lệ.',
+    'base64' => ':Attribute phải là chuỗi Base64 hợp lệ.',
+    'can' => ':Attribute chứa giá trị không được phép.',
+    'contains' => ':Attribute phải chứa giá trị bắt buộc.',
+    'declined_if' => ':Attribute phải bị từ chối khi :other là :value.',
+    'doesnt_contain' => ':Attribute không được chứa các giá trị: :values.',
+    'encoding' => ':Attribute có định dạng mã hóa không hợp lệ.',
+    'hex_color' => ':Attribute phải là mã màu HEX hợp lệ.',
+    'in_array_keys' => ':Attribute phải chứa một trong các khóa hợp lệ.',
+    'ipv4' => ':Attribute phải là địa chỉ IPv4 hợp lệ.',
+    'ipv6' => ':Attribute phải là địa chỉ IPv6 hợp lệ.',
+    'list' => ':Attribute phải là một danh sách.',
+    'mac_address' => ':Attribute phải là địa chỉ MAC hợp lệ.',
+    'missing_if' => ':Attribute không được xuất hiện khi :other là :value.',
+    'missing_unless' => ':Attribute không được xuất hiện trừ khi :other là :values.',
+    'missing_with' => ':Attribute không được xuất hiện khi có :values.',
+    'missing_with_all' => ':Attribute không được xuất hiện khi có tất cả :values.',
+    'present_if' => ':Attribute phải có mặt khi :other là :value.',
+    'present_unless' => ':Attribute phải có mặt trừ khi :other là :values.',
+    'present_with' => ':Attribute phải có mặt khi có :values.',
+    'present_with_all' => ':Attribute phải có mặt khi có tất cả :values.',
+    'prohibited_if' => ':Attribute không được phép khi :other là :value.',
+    'prohibited_if_accepted' => ':Attribute không được phép khi :other được chấp nhận.',
+    'prohibited_if_declined' => ':Attribute không được phép khi :other bị từ chối.',
+    'prohibited_unless' => ':Attribute không được phép trừ khi :other là :values.',
+    'prohibits' => ':Attribute không được phép khi :other có mặt.',
+
     'custom' => [
+        'attribute-name' => [
+            'rule-name' => ':attribute không hợp lệ.',
+        ],
+
         'email' => [
             'unique' => 'Email này đã được đăng ký. Bạn có muốn đăng nhập?',
+        ],
+        'eduverse' => [
+            'review' => [
+                'rating' => [
+                    'required' => 'Vui lòng chọn số sao đánh giá.',
+                ],
+            ],
+            'refund' => [
+                'confirm' => [
+                    'accepted' => 'Vui lòng xác nhận thu hồi quyền học.',
+                ],
+            ],
+            'banner' => [
+                'link' => [
+                    'regex' => 'Liên kết phải bắt đầu bằng / (trang nội bộ) hoặc http(s)://.',
+                ],
+                'image' => [
+                    'dimensions' => 'Ảnh banner cần tối thiểu 1200×400 px.',
+                ],
+            ],
+            'category' => [
+                'slug' => [
+                    'unique' => 'Đường dẫn này đã được dùng cho danh mục khác.',
+                ],
+                'parent_id' => [
+                    'exists' => 'Chỉ chọn được danh mục gốc làm danh mục cha (tối đa 2 cấp).',
+                ],
+            ],
+            'coupon' => [
+                'code' => [
+                    'regex' => 'Mã chỉ gồm chữ in hoa không dấu, số, dấu gạch ngang hoặc gạch dưới.',
+                ],
+                'value' => [
+                    'max_percent' => 'Giảm theo % tối đa 100%.',
+                    'max_amount' => 'Giá trị giảm quá lớn.',
+                ],
+                'max_discount' => [
+                    'prohibited' => 'Chỉ đặt mức giảm tối đa cho mã giảm theo %.',
+                ],
+                'max_uses' => [
+                    'gte' => 'Số lượt dùng không được nhỏ hơn số lượt đã dùng.',
+                ],
+                'expires_at' => [
+                    'after_start' => 'Ngày hết hạn phải sau ngày bắt đầu.',
+                    'after_future' => 'Ngày hết hạn phải ở tương lai.',
+                ],
+            ],
+            'course_detail' => [
+                'what_you_learn' => [
+                    'min' => 'Cần ít nhất 3 mục "Bạn sẽ học được gì".',
+                ],
+            ],
+            'course_basic' => [
+                'intro_video' => [
+                    'regex' => 'Video giới thiệu phải là link YouTube hoặc mã video 11 ký tự.',
+                ],
+                'thumbnail' => [
+                    'dimensions' => 'Ảnh bìa cần tối thiểu 640×360 px (tỉ lệ 16:9).',
+                ],
+            ],
+            'question' => [
+                'answers' => [
+                    'min' => 'Cần ít nhất 2 đáp án.',
+                    'distinct' => 'Các đáp án không được trùng nhau.',
+                ],
+                'correct' => [
+                    'required' => 'Vui lòng chọn đáp án đúng.',
+                    'lt' => 'Đáp án đúng không hợp lệ.',
+                ],
+            ],
+            'ai_quiz' => [
+                'answers' => [
+                    'required' => 'Đáp án không được để trống.',
+                    'distinct' => 'Các đáp án trong một câu không được trùng nhau.',
+                ],
+                'question' => [
+                    'required' => 'Nội dung câu hỏi không được để trống.',
+                ],
+            ],
+            'course_pricing' => [
+                'sale_price' => [
+                    'lt' => 'Giá khuyến mãi phải nhỏ hơn giá bán.',
+                ],
+            ],
+            'lesson' => [
+                'video_url' => [
+                    'regex' => 'Link YouTube không hợp lệ.',
+                ],
+                'video_file' => [
+                    'max' => 'File video tối đa 500MB.',
+                ],
+                'attachment' => [
+                    'max' => 'Tài liệu đính kèm tối đa 20MB.',
+                ],
+            ],
+            'instructor_application' => [
+                'agree' => [
+                    'accepted' => 'Vui lòng cam kết nội dung giảng dạy là của bạn.',
+                ],
+            ],
         ],
     ],
 
@@ -175,5 +309,53 @@ return [
         'experience' => 'kinh nghiệm',
         'reject_reason' => 'lý do từ chối',
         'q' => 'từ khoá',
+        'note_content' => 'nội dung ghi chú',
+        'timestamp' => 'mốc thời gian',
+        'banner_title' => 'tiêu đề',
+        'banner_subtitle' => 'mô tả',
+        'link' => 'liên kết',
+        'button_text' => 'chữ trên nút',
+        'image' => 'ảnh',
+        'category_name' => 'tên danh mục',
+        'parent_id' => 'danh mục cha',
+        'coupon_code' => 'mã giảm giá',
+        'type' => 'loại',
+        'max_discount' => 'mức giảm tối đa',
+        'min_order' => 'đơn hàng tối thiểu',
+        'section_title' => 'tên chương',
+        'language' => 'ngôn ngữ',
+        'answer' => 'đáp án',
+        'correct_answer' => 'đáp án đúng',
+        'explanation' => 'giải thích',
+        'sale_ends_at' => 'thời hạn khuyến mãi',
+        'section_id' => 'chương',
+        'video_source' => 'nguồn video',
+        'video_url' => 'đường dẫn YouTube',
+        'video_file' => 'tệp video',
+        'duration_minutes' => 'thời lượng',
+        'transcript' => 'bản ghi lời thoại',
+        'attachment' => 'tài liệu đính kèm',
+        'pass_score' => 'điểm đạt',
+        'time_limit' => 'thời gian làm bài',
+        'cv_url' => 'đường dẫn CV / hồ sơ',
+        'rejection_note' => 'lý do',
+        'rejection_reason' => 'lý do',
+        'learning_outcome' => 'mục "Bạn sẽ học được gì"',
+        'question_content' => 'nội dung câu hỏi',
+        'course_title' => 'tiêu đề khóa học',
+        'lesson_title' => 'tên bài học',
+        'lesson_type' => 'loại bài học',
+        'section' => 'chương',
+        'duration' => 'thời lượng',
+        'site_name' => 'tên website',
+        'site_tagline' => 'khẩu hiệu website',
+        'site_description' => 'mô tả website (SEO)',
+        'contact_email' => 'email hỗ trợ',
+        'contact_phone' => 'số điện thoại hỗ trợ',
+        'contact_address' => 'địa chỉ liên hệ',
+        'facebook_url' => 'đường dẫn Facebook',
+        'youtube_url' => 'đường dẫn YouTube',
+        'tiktok_url' => 'đường dẫn TikTok',
+        'instructor_revenue_share' => 'tỉ lệ doanh thu cho giảng viên (%)',
     ],
 ];

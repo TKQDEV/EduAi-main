@@ -20,7 +20,7 @@ class LearnShowRequest extends FormRequest
         $course = $this->route('course');
 
         throw new HttpResponseException(
-            redirect()->route('courses.show', $course)->with('warning', 'Bạn cần đăng ký khoá học để vào học.')
+            redirect()->route('courses.show', $course)->with('warning', __('learning.messages.enrollment_required'))
         );
     }
 

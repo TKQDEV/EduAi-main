@@ -21,6 +21,8 @@ class AddToCartRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['course_id' => 'khoá học'];
+        return [
+            'course_id' => __('cart.fields.course'),
+        ];
     }
 }

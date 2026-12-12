@@ -22,11 +22,16 @@ class ReviewRequest extends FormRequest
 
     public function attributes(): array
     {
-        return ['rating' => 'số sao', 'comment' => 'nhận xét'];
+        return [
+            'rating' => __('validation.attributes.rating'),
+            'comment' => __('validation.attributes.comment'),
+        ];
     }
 
     public function messages(): array
     {
-        return ['rating.required' => 'Vui lòng chọn số sao đánh giá.'];
+        return [
+            'rating.required' => __('validation.custom.eduverse.review.rating.required'),
+        ];
     }
 }

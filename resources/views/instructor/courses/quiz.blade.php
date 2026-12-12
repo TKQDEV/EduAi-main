@@ -14,7 +14,7 @@
         @if (ai_enabled() && ! $readonly)
             <button type="button" x-data @click="$dispatch('open-modal', 'ai-quiz')"
                     class="inline-flex items-center gap-2 rounded-xl bg-ai-gradient px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110">
-                <x-icon name="sparkles" class="h-4 w-4" /> Tạo bằng AI
+                <x-icon name="sparkles" class="h-4 w-4" />{{ __('ai.quiz.open') }}
             </button>
         @endif
         <x-badge color="violet" size="md">{{ $quiz->questions->count() }} câu hỏi</x-badge>

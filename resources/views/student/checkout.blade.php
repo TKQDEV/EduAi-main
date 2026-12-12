@@ -1,12 +1,12 @@
-{{-- Thanh toán (/checkout) --}}
-<x-app-layout title="Thanh toán">
-    <x-page-header title="Thanh toán" icon="lock-closed"
-                   :breadcrumb="['Giỏ hàng' => route('cart.index'), 'Thanh toán' => null]" />
+{{-- Checkout page (/checkout) --}}
+<x-app-layout :title="__('checkout.page_title')">
+    <x-page-header :title="__('checkout.page_title')" icon="lock-closed"
+                   :breadcrumb="[__('checkout.breadcrumb.cart') => route('cart.index'), __('checkout.breadcrumb.checkout') => null]" />
 
     <div class="container-app py-8 lg:py-10">
-        {{-- Các bước --}}
-        <ol class="mb-8 flex items-center gap-2 text-sm font-medium sm:gap-4" aria-label="Các bước thanh toán">
-            @foreach (['Giỏ hàng', 'Thanh toán', 'Hoàn tất'] as $i => $step)
+        {{-- Checkout steps --}}
+        <ol class="mb-8 flex items-center gap-2 text-sm font-medium sm:gap-4" aria-label="{{ __('checkout.steps.aria_label') }}">
+            @foreach ([__('checkout.steps.cart'), __('checkout.steps.checkout'), __('checkout.steps.complete')] as $i => $step)
                 <li class="flex items-center gap-2 {{ $i <= 1 ? 'text-primary-700 dark:text-primary-300' : 'text-muted' }}">
                     <span class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold {{ $i < 1 ? 'bg-success text-white' : ($i === 1 ? 'bg-brand-gradient text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300') }}">
                         @if ($i < 1) <x-icon name="check" class="h-4 w-4" /> @else {{ $i + 1 }} @endif
@@ -17,13 +17,16 @@
             @endforeach
         </ol>
 
-        <form id="checkout-form" method="POST" action="{{ route('checkout.store') }}"></form>
+        {{-- Keep CSRF inside the form; controls below are associated through form="checkout-form". --}}
+        <form id="checkout-form" method="POST" action="{{ route('checkout.store') }}">
+            @csrf
+        </form>
 
         <div class="grid gap-8 lg:grid-cols-[1fr_380px]">
             <div class="space-y-6">
-                {{-- Thông tin người mua --}}
+                {{-- Buyer information --}}
                 <section class="card p-6">
-                    <h2 class="text-lg font-semibold">Thông tin người mua</h2>
+                    <h2 class="text-lg font-semibold">{{ __('checkout.sections.buyer') }}</h2>
                     <div class="mt-4 flex items-center gap-4">
                         <x-avatar :src="auth()->user()->avatar_url" :name="auth()->user()->name" size="lg" />
                         <div class="min-w-0">
@@ -31,12 +34,12 @@
                             <p class="truncate text-sm text-muted">{{ auth()->user()->email }}</p>
                         </div>
                     </div>
-                    <p class="mt-4 text-sm text-muted">Hoá đơn và hướng dẫn truy cập khoá học sẽ được gửi về email này.</p>
+                    <p class="mt-4 text-sm text-muted">{{ __('checkout.buyer.email_notice') }}</p>
                 </section>
 
-                {{-- Phương thức thanh toán --}}
+                {{-- Payment method --}}
                 <section class="card p-6">
-                    <h2 class="text-lg font-semibold">Phương thức thanh toán</h2>
+                    <h2 class="text-lg font-semibold">{{ __('checkout.sections.payment_method') }}</h2>
 
                     <label class="mt-4 flex cursor-pointer items-center gap-4 rounded-xl border-2 border-primary-500 bg-primary-50/60 p-4 dark:bg-primary-500/10">
                         <input type="radio" name="payment_method" value="vnpay" form="checkout-form" checked class="h-4 w-4 border-slate-300 text-primary-600 focus:ring-primary-500">
@@ -44,8 +47,8 @@
                             <span class="text-[#005BAA]">VN</span><span class="text-[#ED1C24]">PAY</span>
                         </span>
                         <span class="min-w-0">
-                            <span class="block font-semibold">Ví VNPay / Thẻ ATM / Thẻ quốc tế / QR</span>
-                            <span class="block text-sm text-muted">Chuyển sang cổng VNPay để hoàn tất thanh toán</span>
+                            <span class="block font-semibold">{{ __('checkout.payment.vnpay_method') }}</span>
+                            <span class="block text-sm text-muted">{{ __('checkout.payment.redirect_notice') }}</span>
                         </span>
                     </label>
                     @error('payment_method') <p class="mt-2 text-sm text-danger">{{ $message }}</p> @enderror
@@ -53,14 +56,14 @@
                     @if ($isMockGateway)
                         <div class="mt-4 flex gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                             <x-icon name="information-circle" class="h-5 w-5 shrink-0" />
-                            <p>Chưa cấu hình <code class="font-mono">VNPAY_TMN_CODE</code>: hệ thống dùng <strong>cổng thanh toán giả lập</strong> để demo. Không phát sinh giao dịch thật.</p>
+                            <p>{{ __('payment.mock.checkout_notice') }}</p>
                         </div>
                     @endif
                 </section>
 
-                {{-- Khoá học --}}
+                {{-- Courses --}}
                 <section class="card p-6">
-                    <h2 class="text-lg font-semibold">Khoá học ({{ $items->count() }})</h2>
+                    <h2 class="text-lg font-semibold">{{ __('checkout.sections.courses', ['count' => $items->count()]) }}</h2>
                     <ul class="mt-4 divide-y divide-line dark:divide-line-dark">
                         @foreach ($items as $course)
                             <li class="flex items-center gap-4 py-3">
@@ -81,15 +84,15 @@
                     <label class="flex items-start gap-2 text-sm">
                         <input type="checkbox" name="terms" value="1" form="checkout-form" @checked(old('terms'))
                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
-                        <span>Tôi đồng ý với <a href="#" class="font-medium text-primary-600 hover:underline dark:text-primary-400">điều khoản sử dụng</a> và chính sách hoàn tiền của EduVerse.</span>
+                        <span>{{ __('checkout.terms.prefix') }} <a href="#" class="font-medium text-primary-600 hover:underline dark:text-primary-400">{{ __('checkout.terms.link') }}</a> {{ __('checkout.terms.suffix') }}</span>
                     </label>
                     @error('terms') <p class="mt-1.5 text-sm text-danger">{{ $message }}</p> @enderror
                     @error('cart') <p class="mt-1.5 text-sm text-danger">{{ $message }}</p> @enderror
 
                     <x-button form="checkout-form" size="lg" block icon="lock-closed" class="mt-4">
-                        {{ $total > 0 ? 'Thanh toán '.vnd($total) : 'Hoàn tất đăng ký' }}
+                        {{ $total > 0 ? __('checkout.actions.pay_amount', ['amount' => vnd($total)]) : __('checkout.actions.complete_enrollment') }}
                     </x-button>
-                    <p class="mt-3 text-center text-xs text-muted">Bạn sẽ được chuyển sang cổng thanh toán VNPay an toàn.</p>
+                    <p class="mt-3 text-center text-xs text-muted">{{ __('checkout.payment.secure_notice') }}</p>
                 </x-order-summary>
             </aside>
         </div>

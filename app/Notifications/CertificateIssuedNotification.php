@@ -8,9 +8,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/**
- * Báo học viên đã nhận chứng chỉ (email qua queue + thông báo trong hệ thống).
- */
 class CertificateIssuedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -27,12 +24,12 @@ class CertificateIssuedNotification extends Notification implements ShouldQueue
         $course = $this->certificate->course;
 
         return (new MailMessage)
-            ->subject('[EduVerse] Chúc mừng! Bạn đã nhận chứng chỉ "'.$course->title.'"')
-            ->greeting('Chúc mừng '.$notifiable->name.'!')
-            ->line('Bạn đã hoàn thành xuất sắc khoá học **'.$course->title.'** và được cấp chứng chỉ hoàn thành.')
-            ->line('Mã xác minh: '.$this->certificate->code)
-            ->action('Xem chứng chỉ', route('certificates.show', $this->certificate))
-            ->line('Bạn có thể chia sẻ đường dẫn xác minh công khai để nhà tuyển dụng kiểm tra: '.$this->certificate->verifyUrl());
+            ->subject(__('notifications.mail.certificate.subject', ['course' => $course->title]))
+            ->greeting(__('notifications.mail.greeting', ['name' => $notifiable->name]))
+            ->line(__('notifications.mail.certificate.body', ['course' => $course->title]))
+            ->line(__('notifications.mail.certificate.code', ['code' => $this->certificate->code]))
+            ->action(__('notifications.mail.certificate.action'), route('certificates.show', $this->certificate))
+            ->line(__('notifications.mail.certificate.verify', ['url' => $this->certificate->verifyUrl()]));
     }
 
     public function toArray(object $notifiable): array
@@ -40,8 +37,10 @@ class CertificateIssuedNotification extends Notification implements ShouldQueue
         return [
             'type' => 'certificate_issued',
             'icon' => 'trophy',
-            'title' => 'Bạn đã nhận chứng chỉ',
-            'message' => 'Chúc mừng bạn đã hoàn thành khoá học "'.$this->certificate->course->title.'".',
+            'title' => __('notifications.events.certificate_issued.title'),
+            'message' => __('notifications.events.certificate_issued.message', [
+                'course' => $this->certificate->course->title,
+            ]),
             'url' => route('certificates.show', $this->certificate),
         ];
     }

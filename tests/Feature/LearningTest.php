@@ -18,6 +18,7 @@ use App\Notifications\NewQuestionNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
+use Database\Seeders\LanguageSeeder;
 
 /**
  * Giai đoạn 5: trang học, tiến độ, ghi chú, hỏi đáp, quiz, đánh giá, chứng chỉ.
@@ -45,6 +46,11 @@ class LearningTest extends TestCase
     {
         parent::setUp();
 
+        $this->seed(LanguageSeeder::class);
+
+        // Phần khởi tạo Course, Section, Lesson, Quiz giữ nguyên.
+
+
         // Khoá học: 1 chương, 2 bài video + 1 bài quiz (2 câu hỏi)
         $this->course = Course::factory()->create();
         $section = Section::factory()->for($this->course)->create(['sort_order' => 1]);
@@ -54,7 +60,7 @@ class LearningTest extends TestCase
         $this->quiz = Quiz::factory()->create(['lesson_id' => $this->quizLesson->id, 'pass_score' => 50, 'time_limit' => 10]);
 
         foreach ([1, 2] as $order) {
-            $question = Question::factory()->for($this->quiz)->create(['sort_order' => $order, 'explanation' => 'Giải thích câu '.$order]);
+            $question = Question::factory()->for($this->quiz)->create(['sort_order' => $order, 'explanation' => 'Giải thích câu ' . $order]);
             $this->questions[] = [
                 'question' => $question,
                 'correct' => Answer::factory()->correct()->for($question)->create(),
@@ -77,7 +83,7 @@ class LearningTest extends TestCase
         $attempt = QuizAttempt::latest('id')->firstOrFail();
 
         $this->actingAs($this->student)->post(route('quiz.submit', [$this->course, $attempt]), [
-            'answers' => collect($this->questions)->mapWithKeys(fn ($q) => [$q['question']->id => $q['correct']->id])->all(),
+            'answers' => collect($this->questions)->mapWithKeys(fn($q) => [$q['question']->id => $q['correct']->id])->all(),
         ]);
 
         return $attempt->fresh();
@@ -99,6 +105,69 @@ class LearningTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get(route('learn.show', [$this->course, $this->video1]))->assertOk();
     }
 
+    public function test_learning_page_uses_current_locale_for_layout_and_learning_labels(): void
+    {
+        $previousLocale = app()->getLocale();
+        app()->setLocale('en');
+        $this->student->forceFill([
+            'preferred_locale' => 'en',
+        ])->save();
+
+        try {
+            $this->actingAs($this->student)
+                ->get(route('learn.show', [$this->course, $this->video1]))
+                ->assertOk()
+                ->assertSee('<html lang="en">', false)
+                ->assertSee('Course progress')
+                ->assertSee('Course content')
+                ->assertSee('Mark as complete');
+        } finally {
+            app()->setLocale($previousLocale);
+        }
+    }
+
+    public function test_learning_access_warning_uses_the_current_locale(): void
+    {
+        $previousLocale = app()->getLocale();
+        app()->setLocale('en');
+        $user = User::factory()->create([
+            'preferred_locale' => 'en',
+        ]);
+
+        try {
+            $this->actingAs($user)
+                ->from(route('courses.show', $this->course))
+                ->get(route('learn.show', [$this->course, $this->video1]))
+                ->assertRedirect(route('courses.show', $this->course))
+                ->assertSessionHas(
+                    'warning',
+                    'You need to enroll in this course to start learning.'
+                );
+        } finally {
+            app()->setLocale($previousLocale);
+        }
+    }
+
+    public function test_learning_duration_formatter_respects_the_current_locale(): void
+    {
+        $previousLocale = app()->getLocale();
+
+        try {
+            app()->setLocale('en');
+            $this->assertSame(
+                '1 hour 30 minutes',
+                \App\Support\LearningFormatter::duration(5400)
+            );
+
+            app()->setLocale('vi');
+            $this->assertSame(
+                '1 giờ 30 phút',
+                \App\Support\LearningFormatter::duration(5400)
+            );
+        } finally {
+            app()->setLocale($previousLocale);
+        }
+    }
     public function test_enrolled_student_sees_lesson_and_resumes_last_lesson(): void
     {
         $this->actingAs($this->student)->get(route('learn.show', $this->course))
@@ -186,7 +255,7 @@ class LearningTest extends TestCase
         $this->actingAs($this->student)->post(route('comments.store', $this->video1), ['content' => 'Em cảm ơn thầy ạ', 'parent_id' => $reply->id]);
         $this->assertSame(2, $question->replies()->count());
 
-        $this->actingAs($this->student)->get(route('learn.show', [$this->course, $this->video1]).'?tab=qa')->assertOk()
+        $this->actingAs($this->student)->get(route('learn.show', [$this->course, $this->video1]) . '?tab=qa')->assertOk()
             ->assertSee('Em chưa hiểu phần này ạ?')->assertSee('Giảng viên');
     }
 
@@ -333,16 +402,45 @@ class LearningTest extends TestCase
 
     public function test_my_courses_tabs(): void
     {
-        $this->actingAs($this->student)->get(route('student.my-courses'))->assertOk()->assertSee($this->course->title)->assertSee('Bắt đầu học');
-        $this->actingAs($this->student)->get(route('student.my-courses', ['tab' => 'completed']))->assertOk()->assertDontSee($this->course->title);
+        $previousLocale = app()->getLocale();
 
-        $this->complete($this->video1);
-        $this->complete($this->video2);
-        $this->passQuiz();
+        $this->student->forceFill([
+            'preferred_locale' => 'vi',
+        ])->save();
+        try {
+            $this->actingAs($this->student)
+                ->get(route('student.my-courses'))
+                ->assertOk()
+                ->assertSee('<html lang="vi">', false)
+                ->assertSee($this->course->title)
+                ->assertSee('Bắt đầu học');
 
-        $this->actingAs($this->student)->get(route('student.my-courses', ['tab' => 'completed']))->assertOk()->assertSee($this->course->title)->assertSee('Có chứng chỉ');
-        $this->actingAs($this->student)->get(route('student.my-courses', ['tab' => 'wishlist']))->assertOk();
-        $this->actingAs($this->student)->get(route('certificates.index'))->assertOk()->assertSee($this->course->title);
+            $this->actingAs($this->student)
+                ->get(route('student.my-courses', ['tab' => 'completed']))
+                ->assertOk()
+                ->assertDontSee($this->course->title);
+
+            $this->complete($this->video1);
+            $this->complete($this->video2);
+            $this->passQuiz();
+
+            $this->actingAs($this->student)
+                ->get(route('student.my-courses', ['tab' => 'completed']))
+                ->assertOk()
+                ->assertSee($this->course->title)
+                ->assertSee('Có chứng chỉ');
+
+            $this->actingAs($this->student)
+                ->get(route('student.my-courses', ['tab' => 'wishlist']))
+                ->assertOk();
+
+            $this->actingAs($this->student)
+                ->get(route('certificates.index'))
+                ->assertOk()
+                ->assertSee($this->course->title);
+        } finally {
+            app()->setLocale($previousLocale);
+        }
     }
 
     public function test_notifications_page_and_mark_read(): void

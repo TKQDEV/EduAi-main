@@ -36,9 +36,15 @@ class EnrollmentService
     public function denyReason(User $user, Course $course): ?string
     {
         return match (true) {
-            ! $course->isPublished() => 'Khoá học hiện không mở bán.',
-            $course->instructor_id === $user->id => 'Bạn là giảng viên của khoá học này.',
-            $this->enrollments->isEnrolled($user, $course->id) => 'Bạn đã sở hữu khoá học này.',
+            ! $course->isPublished() =>
+            __('enrollment.reasons.unavailable'),
+
+            $course->instructor_id === $user->id =>
+            __('enrollment.reasons.own_course'),
+
+            $this->enrollments->isEnrolled($user, $course->id) =>
+            __('enrollment.reasons.already_owned'),
+
             default => null,
         };
     }
@@ -55,7 +61,7 @@ class EnrollmentService
         }
 
         if (! $course->is_free) {
-            return 'Khoá học có phí, vui lòng thêm vào giỏ hàng để thanh toán.';
+            return __('enrollment.reasons.paid_requires_cart');
         }
 
         $this->enroll($user, $course);

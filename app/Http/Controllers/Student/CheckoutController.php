@@ -26,19 +26,19 @@ class CheckoutController extends Controller
         $summary = $this->checkout->sessionSummary($request->user());
 
         if ($summary['items']->isEmpty()) {
-            return redirect()->route('cart.index')->with('info', 'Giỏ hàng trống, hãy chọn khoá học trước khi thanh toán.');
+            return redirect()->route('cart.index')->with('info', __('checkout.messages.empty_cart'));
         }
 
         return view('student.checkout', $summary + ['isMockGateway' => $this->vnpay->isMock()]);
     }
 
-    /** Tạo đơn hàng rồi chuyển sang VNPay (đơn 0đ được xác nhận ngay -> trang kết quả) */
+    /** Tạo đơn hàng rồi chuyển sang VNPay (đơn 0đ được xác nhận ngay -> trang kết quả). */
     public function store(CheckoutRequest $request): RedirectResponse
     {
         return redirect()->away($this->checkout->placeOrder($request->user(), $request->ip()));
     }
 
-    /** Trang kết quả thanh toán (thành công có confetti) */
+    /** Trang kết quả thanh toán. */
     public function result(Order $order): View
     {
         Gate::authorize('view', $order);

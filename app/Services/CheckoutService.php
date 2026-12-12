@@ -44,7 +44,7 @@ class CheckoutService
 
         $enrolledIds = $this->enrollmentRecords->enrolledCourseIds($user, $courses->pluck('id'));
 
-        [$items, $invalid] = $courses->partition(fn (Course $c) => $c->isPublished()
+        [$items, $invalid] = $courses->partition(fn(Course $c) => $c->isPublished()
             && $c->instructor_id !== $user->id
             && ! in_array($c->id, $enrolledIds));
 
@@ -97,7 +97,12 @@ class CheckoutService
 
         if ($summary['couponError']) {
             $this->forgetCoupon();
-            session()->now('warning', 'Mã giảm giá đã được gỡ: '.$summary['couponError']);
+            session()->now(
+                'warning',
+                __('cart.messages.coupon_removed_reason', [
+                    'reason' => $summary['couponError'],
+                ])
+            );
         }
 
         return $summary;
@@ -113,30 +118,34 @@ class CheckoutService
         $summary = $this->summary($user, $couponCode);
 
         if ($summary['items']->isEmpty()) {
-            throw ValidationException::withMessages(['cart' => 'Giỏ hàng của bạn đang trống.']);
+            throw ValidationException::withMessages([
+                'cart' => __('cart.errors.empty'),
+            ]);
         }
 
         if ($summary['couponError']) {
             throw ValidationException::withMessages(['coupon' => $summary['couponError']]);
         }
 
-        $order = DB::transaction(fn () => $this->orders->createWithItems([
-            'user_id' => $user->id,
-            'subtotal' => $summary['subtotal'],
-            'discount' => $summary['discount'],
-            'total' => $summary['total'],
-            'coupon_id' => $summary['coupon']?->id,
-            'coupon_code' => $summary['coupon']?->code,
-            'payment_method' => $summary['total'] > 0 ? 'vnpay' : 'free',
-            'status' => Order::STATUS_PENDING,
-        ],
+        $order = DB::transaction(fn() => $this->orders->createWithItems(
+            [
+                'user_id' => $user->id,
+                'subtotal' => $summary['subtotal'],
+                'discount' => $summary['discount'],
+                'total' => $summary['total'],
+                'coupon_id' => $summary['coupon']?->id,
+                'coupon_code' => $summary['coupon']?->code,
+                'payment_method' => $summary['total'] > 0 ? 'vnpay' : 'free',
+                'status' => Order::STATUS_PENDING,
+            ],
             // Lưu tên và giá tại thời điểm mua để lịch sử đơn không đổi khi khoá học sửa giá
-            $summary['items']->map(fn (Course $course) => [
+            $summary['items']->map(fn(Course $course) => [
                 'course_id' => $course->id,
                 'instructor_id' => $course->instructor_id,
                 'course_title' => $course->title,
                 'price' => $course->final_price,
-            ])->all()));
+            ])->all()
+        ));
 
         if ($order->total === 0) {
             $this->markPaid($order);

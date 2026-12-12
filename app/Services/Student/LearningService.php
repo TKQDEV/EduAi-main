@@ -58,7 +58,7 @@ class LearningService
         $this->courses->loadLearningContent($course);
         $lessons = $course->sections->flatMap->lessons->values();
 
-        abort_if($lessons->isEmpty(), 404, 'Khoá học chưa có bài học nào.');
+        abort_if($lessons->isEmpty(), 404, __('learning.messages.no_lessons'));
 
         $enrollment = $this->enrollments->findForUserAndCourse($user, $course);
         $completedIds = $this->progress->completedLessonIds($user, $course);
@@ -112,7 +112,7 @@ class LearningService
     public function setCompleted(User $user, Lesson $lesson, bool $completed): array
     {
         if ($lesson->type === 'quiz') {
-            throw new BusinessException('Bài trắc nghiệm được tính hoàn thành khi bạn làm đạt.');
+            throw new BusinessException(__('learning.messages.quiz_manual_completion'));
         }
 
         return $this->progress->setCompleted($user, $lesson, $completed);

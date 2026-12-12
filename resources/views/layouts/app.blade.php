@@ -1,7 +1,6 @@
 {{-- Layout chính cho trang công khai và học viên: <x-app-layout title="..."> --}}
 <!DOCTYPE html>
-<html lang="vi">
-<head>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"><head>
     @include('layouts.partials.head', ['title' => $title ?? null, 'description' => $description ?? null, 'ogImage' => $ogImage ?? null, 'ogType' => $ogType ?? null])
 </head>
 <body class="flex min-h-screen flex-col">

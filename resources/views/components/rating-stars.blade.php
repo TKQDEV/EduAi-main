@@ -16,7 +16,18 @@
         <span class="text-sm font-bold text-amber-600 dark:text-amber-400">{{ number_format($rating, 1, ',', '.') }}</span>
     @endif
 
-    <div class="flex items-center" role="img" aria-label="Đánh giá {{ number_format($rating, 1) }} trên 5 sao">
+    <div
+    class="flex items-center"
+    role="img"
+    aria-label="{{ __('course.rating_aria', [
+        'rating' => number_format(
+            $rating,
+            1,
+            app()->getLocale() === 'vi' ? ',' : '.',
+            app()->getLocale() === 'vi' ? '.' : ','
+        )
+    ]) }}"
+>
         @for ($i = 1; $i <= 5; $i++)
             @php $fill = max(0, min(1, $rating - ($i - 1))) * 100; @endphp
             <span class="relative {{ $starSize }}">

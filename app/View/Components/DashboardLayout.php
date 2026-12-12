@@ -9,12 +9,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
-/**
- * Layout khu vực giảng viên / quản trị.
- * <x-dashboard-layout area="instructor" title="Tổng quan" subtitle="...">
- *     <x-slot:actions> ...nút... </x-slot:actions>
- * </x-dashboard-layout>
- */
 class DashboardLayout extends Component
 {
     public array $menu;
@@ -29,60 +23,163 @@ class DashboardLayout extends Component
         public ?string $subtitle = null,
     ) {
         $this->area = $area === 'admin' ? 'admin' : 'instructor';
-        $this->areaLabel = $this->area === 'admin' ? 'Admin' : 'Giảng viên';
-        $this->menu = $this->area === 'admin' ? $this->adminMenu() : $this->instructorMenu();
+
+        $this->areaLabel = $this->area === 'admin'
+            ? __('dashboard.area.admin')
+            : __('dashboard.area.instructor');
+
+        $this->menu = $this->area === 'admin'
+            ? $this->adminMenu()
+            : $this->instructorMenu();
+
         $this->unreadCount = $this->unreadNotifications();
     }
 
     /**
-     * Menu giảng viên. "match" là mẫu URL để tô sáng mục đang mở.
+     * Instructor navigation menu.
      */
     private function instructorMenu(): array
     {
         return [
-            'Tổng quan' => [
-                ['label' => 'Dashboard', 'url' => '/instructor/dashboard', 'icon' => 'squares-2x2'],
-                ['label' => 'Doanh thu', 'url' => '/instructor/revenue', 'icon' => 'currency'],
+            __('dashboard.groups.overview') => [
+                [
+                    'label' => __('dashboard.menu.dashboard'),
+                    'url' => '/instructor/dashboard',
+                    'icon' => 'squares-2x2',
+                ],
+                [
+                    'label' => __('dashboard.menu.revenue'),
+                    'url' => '/instructor/revenue',
+                    'icon' => 'currency',
+                ],
             ],
-            'Giảng dạy' => [
-                ['label' => 'Khoá học của tôi', 'url' => '/instructor/courses', 'match' => 'instructor/courses*', 'icon' => 'rectangle-stack'],
-                ['label' => 'Học viên', 'url' => '/instructor/students', 'icon' => 'users'],
-                ['label' => 'Hỏi đáp', 'url' => '/instructor/questions', 'icon' => 'chat-bubble', 'badge' => Auth::check() ? app(InstructorStatsService::class)->unansweredQuestions(Auth::id())->count() : 0],
-                ['label' => 'Đánh giá', 'url' => '/instructor/reviews', 'icon' => 'star'],
+
+            __('dashboard.groups.teaching') => [
+                [
+                    'label' => __('dashboard.menu.my_courses'),
+                    'url' => '/instructor/courses',
+                    'match' => 'instructor/courses*',
+                    'icon' => 'rectangle-stack',
+                ],
+                [
+                    'label' => __('dashboard.menu.students'),
+                    'url' => '/instructor/students',
+                    'icon' => 'users',
+                ],
+                [
+                    'label' => __('dashboard.menu.questions'),
+                    'url' => '/instructor/questions',
+                    'icon' => 'chat-bubble',
+                    'badge' => Auth::check()
+                        ? app(InstructorStatsService::class)
+                        ->unansweredQuestions(Auth::id())
+                        ->count()
+                        : 0,
+                ],
+                [
+                    'label' => __('dashboard.menu.reviews'),
+                    'url' => '/instructor/reviews',
+                    'icon' => 'star',
+                ],
             ],
         ];
     }
 
+
+    /**
+     * Admin navigation menu.
+     */
     private function adminMenu(): array
     {
-        // Số việc đang chờ duyệt (hiện badge đỏ trên menu)
-        $pending = Schema::hasTable('courses') ? app(AdminStatsService::class)->pending() : [];
+        $pending = Schema::hasTable('courses')
+            ? app(AdminStatsService::class)->pending()
+            : [];
 
         return [
-            'Tổng quan' => [
-                ['label' => 'Dashboard', 'url' => '/admin/dashboard', 'icon' => 'squares-2x2'],
-                ['label' => 'Báo cáo doanh thu', 'url' => '/admin/reports', 'icon' => 'chart-bar'],
+            __('dashboard.groups.overview') => [
+                [
+                    'label' => __('dashboard.menu.dashboard'),
+                    'url' => '/admin/dashboard',
+                    'icon' => 'squares-2x2',
+                ],
+                [
+                    'label' => __('dashboard.menu.revenue_report'),
+                    'url' => '/admin/reports',
+                    'icon' => 'chart-bar',
+                ],
             ],
-            'Người dùng' => [
-                ['label' => 'Người dùng', 'url' => '/admin/users', 'match' => 'admin/users*', 'icon' => 'users'],
-                ['label' => 'Duyệt giảng viên', 'url' => '/admin/instructor-requests', 'match' => 'admin/instructor-requests*', 'icon' => 'academic-cap', 'badge' => $pending['instructors'] ?? 0],
+
+            // Quản lý người dùng và giảng viên
+            __('dashboard.groups.user_management') => [
+                [
+                    'label' => __('dashboard.menu.users'),
+                    'url' => '/admin/users',
+                    'match' => 'admin/users*',
+                    'icon' => 'users',
+                ],
+                [
+                    'label' => __('dashboard.menu.instructor_requests'),
+                    'url' => '/admin/instructor-requests',
+                    'match' => 'admin/instructor-requests*',
+                    'icon' => 'user-check',
+                ],
             ],
-            'Nội dung' => [
-                ['label' => 'Danh mục', 'url' => '/admin/categories', 'match' => 'admin/categories*', 'icon' => 'tag'],
-                ['label' => 'Khoá học', 'url' => '/admin/courses', 'match' => 'admin/courses*', 'icon' => 'rectangle-stack', 'badge' => $pending['courses'] ?? 0],
-                ['label' => 'Đánh giá', 'url' => '/admin/reviews', 'match' => 'admin/reviews*', 'icon' => 'star'],
-                ['label' => 'AI & kiểm duyệt', 'url' => '/admin/ai', 'match' => 'admin/ai*', 'icon' => 'sparkles', 'badge' => $pending['flagged'] ?? 0],
-                ['label' => 'Banner', 'url' => '/admin/banners', 'match' => 'admin/banners*', 'icon' => 'photo'],
+
+            __('dashboard.groups.content_management') => [
+                [
+                    'label' => __('dashboard.menu.courses'),
+                    'url' => '/admin/courses',
+                    'match' => 'admin/courses*',
+                    'icon' => 'rectangle-stack',
+                    'badge' => $pending['courses'] ?? 0,
+                ],
+                [
+                    'label' => __('dashboard.menu.reviews'),
+                    'url' => '/admin/reviews',
+                    'match' => 'admin/reviews*',
+                    'icon' => 'star',
+                ],
+                [
+                    'label' => __('dashboard.menu.ai_moderation'),
+                    'url' => '/admin/ai',
+                    'match' => 'admin/ai*',
+                    'icon' => 'sparkles',
+                    'badge' => $pending['flagged'] ?? 0,
+                ],
+                [
+                    'label' => __('dashboard.menu.banners'),
+                    'url' => '/admin/banners',
+                    'match' => 'admin/banners*',
+                    'icon' => 'photo',
+                ],
             ],
-            'Bán hàng' => [
-                ['label' => 'Đơn hàng', 'url' => '/admin/orders', 'match' => 'admin/orders*', 'icon' => 'receipt'],
-                ['label' => 'Mã giảm giá', 'url' => '/admin/coupons', 'match' => 'admin/coupons*', 'icon' => 'ticket'],
+
+            __('dashboard.groups.sales') => [
+                [
+                    'label' => __('dashboard.menu.orders'),
+                    'url' => '/admin/orders',
+                    'match' => 'admin/orders*',
+                    'icon' => 'receipt',
+                ],
+                [
+                    'label' => __('dashboard.menu.coupons'),
+                    'url' => '/admin/coupons',
+                    'match' => 'admin/coupons*',
+                    'icon' => 'ticket',
+                ],
             ],
-            'Hệ thống' => [
-                ['label' => 'Cài đặt', 'url' => '/admin/settings', 'match' => 'admin/settings*', 'icon' => 'cog'],
+
+            __('dashboard.groups.system') => [
+                [
+                    'label' => __('dashboard.menu.settings'),
+                    'url' => '/admin/settings',
+                    'match' => 'admin/settings*',
+                    'icon' => 'cog',
+                ],
             ],
         ];
     }
+
 
     private function unreadNotifications(): int
     {

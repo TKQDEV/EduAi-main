@@ -1,16 +1,29 @@
 /* ---------------------------------------------------------
- * Trang học: trình phát video, tiến độ, ghi chú, quiz.
- * Đăng ký các Alpine.data dùng trong resources/views/learning/*.
+ * Learning page: video player, progress, notes and quiz.
+ * Alpine.data registrations used by resources/views/learning/*.
  * --------------------------------------------------------- */
 
-const csrf = () => document.querySelector('meta[name=csrf-token]').content;
+const translations = () => window.__APP_TRANSLATIONS__?.learning ?? {};
 
-/** Gọi API JSON có CSRF; ném lỗi kèm thông báo tiếng Việt nếu thất bại */
+const text = (key, fallback) => {
+    const value = translations()[key];
+    return typeof value === 'string' && value.trim() ? value : fallback;
+};
+
+const interpolate = (value, replacements = {}) => Object.entries(replacements)
+    .reduce((result, [key, replacement]) => result.replaceAll(`:${key}`, String(replacement)), value);
+
+const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+/** Call the learning API and surface a localized fallback when the server has no message. */
 export async function api(url, method = 'POST', body = null) {
+    const token = csrf();
+    if (!token) throw new Error(text('session_expired', 'Your session has expired. Please reload the page and try again.'));
+
     const res = await fetch(url, {
         method,
         headers: {
-            'X-CSRF-TOKEN': csrf(),
+            'X-CSRF-TOKEN': token,
             Accept: 'application/json',
             ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
@@ -18,13 +31,13 @@ export async function api(url, method = 'POST', body = null) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-        const firstError = data.errors ? Object.values(data.errors)[0][0] : null;
-        throw new Error(firstError || data.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+        const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
+        throw new Error(firstError || data.message || text('generic_error', 'Something went wrong. Please try again.'));
     }
     return data;
 }
 
-/** Đánh dấu hoàn thành bài học, phát sự kiện để vòng tiến độ / sidebar / modal chứng chỉ cập nhật */
+/** Update progress, sidebar checkboxes and certificate modal after a completion change. */
 export async function setLessonCompleted(url, completed) {
     const data = await api(url, 'POST', { completed });
     window.dispatchEvent(new CustomEvent('progress-updated', { detail: { progress: data.progress } }));
@@ -45,8 +58,8 @@ export const formatTime = (sec) => {
 
 export default function registerLearning(Alpine) {
     /**
-     * Khung bài học.
-     * config: { lessonId, type, completed, position, duration, completeUrl, positionUrl, nextUrl, nextTitle }
+     * Learning page controller.
+     * config: { lessonId, type, completed, position, duration, completeUrl, positionUrl, nextUrl }
      */
     Alpine.data('learnPage', (config) => ({
         ...config,
@@ -58,9 +71,9 @@ export default function registerLearning(Alpine) {
         busy: false,
 
         async init() {
-            this.$watch('autoNext', (v) => localStorage.setItem('autoNext', v ? '1' : '0'));
-            window.addEventListener('lesson-toggled', (e) => {
-                if (e.detail.lessonId === this.lessonId) this.completed = e.detail.completed;
+            this.$watch('autoNext', (value) => localStorage.setItem('autoNext', value ? '1' : '0'));
+            window.addEventListener('lesson-toggled', (event) => {
+                if (event.detail.lessonId === this.lessonId) this.completed = event.detail.completed;
             });
 
             if (this.type !== 'video' || !document.getElementById('player')) return;
@@ -73,22 +86,32 @@ export default function registerLearning(Alpine) {
                 speed: { selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] },
                 youtube: { rel: 0, modestbranding: 1, iv_load_policy: 3 },
                 i18n: {
-                    play: 'Phát', pause: 'Tạm dừng', mute: 'Tắt tiếng', unmute: 'Bật tiếng', speed: 'Tốc độ',
-                    normal: 'Bình thường', quality: 'Chất lượng', settings: 'Cài đặt', enterFullscreen: 'Toàn màn hình',
-                    exitFullscreen: 'Thoát toàn màn hình', rewind: 'Lùi {seektime} giây', fastForward: 'Tới {seektime} giây',
-                    captions: 'Phụ đề', pip: 'Hình trong hình',
+                    play: text('play', 'Play'),
+                    pause: text('pause', 'Pause'),
+                    mute: text('mute', 'Mute'),
+                    unmute: text('unmute', 'Unmute'),
+                    speed: text('speed', 'Speed'),
+                    normal: text('normal', 'Normal'),
+                    quality: text('quality', 'Quality'),
+                    settings: text('settings', 'Settings'),
+                    enterFullscreen: text('enter_fullscreen', 'Enter fullscreen'),
+                    exitFullscreen: text('exit_fullscreen', 'Exit fullscreen'),
+                    rewind: text('rewind', 'Rewind {seektime} seconds'),
+                    fastForward: text('fast_forward', 'Forward {seektime} seconds'),
+                    captions: text('captions', 'Captions'),
+                    pip: text('pip', 'Picture in picture'),
                 },
             });
 
-            // Tiếp tục từ vị trí đã xem lần trước
+            // Resume from the last saved position, without seeking too close to the end.
             this.player.once('ready', () => {
                 if (this.position > 5 && (!this.duration || this.position < this.duration - 10)) {
                     this.player.currentTime = this.position;
-                    window.toast(`Tiếp tục xem từ ${formatTime(this.position)}`, 'info');
+                    window.toast(interpolate(text('resume', 'Resume from :time'), { time: formatTime(this.position) }), 'info');
                 }
             });
 
-            // Lưu vị trí mỗi 10 giây khi đang phát
+            // Save playback position every 10 seconds while playing.
             this.player.on('timeupdate', () => {
                 const now = Date.now();
                 if (this.player.playing && now - this.lastSent >= 10000) {
@@ -99,7 +122,7 @@ export default function registerLearning(Alpine) {
             this.player.on('pause', () => this.savePosition());
             window.addEventListener('pagehide', () => this.savePosition(true));
 
-            // Xem hết video -> tự đánh dấu hoàn thành, đếm ngược sang bài tiếp
+            // Completing the video still follows the existing lesson progress rules.
             this.player.on('ended', async () => {
                 if (!this.completed) await this.toggleComplete(true);
                 if (this.nextUrl && this.autoNext) this.startCountdown();
@@ -110,8 +133,10 @@ export default function registerLearning(Alpine) {
             if (!this.player) return;
             const position = Math.floor(this.player.currentTime || 0);
             if (beacon && navigator.sendBeacon) {
+                const token = csrf();
+                if (!token) return;
                 const data = new FormData();
-                data.append('_token', csrf());
+                data.append('_token', token);
                 data.append('position', position);
                 navigator.sendBeacon(this.positionUrl, data);
                 return;
@@ -124,9 +149,9 @@ export default function registerLearning(Alpine) {
             this.busy = true;
             try {
                 await setLessonCompleted(this.completeUrl, value);
-                window.toast(value ? 'Đã đánh dấu hoàn thành bài học' : 'Đã bỏ đánh dấu hoàn thành', value ? 'success' : 'info');
-            } catch (e) {
-                window.toast(e.message, 'error');
+                window.toast(value ? text('completed', 'Lesson marked as complete') : text('uncompleted', 'Lesson marked as incomplete'), value ? 'success' : 'info');
+            } catch (error) {
+                window.toast(error.message, 'error');
             } finally {
                 this.busy = false;
             }
@@ -162,13 +187,13 @@ export default function registerLearning(Alpine) {
         formatTime,
     }));
 
-    /** Checkbox hoàn thành trong sidebar giáo trình */
+    /** Completion checkbox inside the curriculum sidebar. */
     Alpine.data('lessonCheck', (lessonId, url, done) => ({
         done,
         busy: false,
         init() {
-            window.addEventListener('lesson-toggled', (e) => {
-                if (e.detail.lessonId === lessonId) this.done = e.detail.completed;
+            window.addEventListener('lesson-toggled', (event) => {
+                if (event.detail.lessonId === lessonId) this.done = event.detail.completed;
             });
         },
         async toggle() {
@@ -178,19 +203,16 @@ export default function registerLearning(Alpine) {
             this.done = target;
             try {
                 await setLessonCompleted(url, target);
-            } catch (e) {
+            } catch (error) {
                 this.done = !target;
-                window.toast(e.message, 'error');
+                window.toast(error.message, 'error');
             } finally {
                 this.busy = false;
             }
         },
     }));
 
-    /**
-     * Ghi chú theo mốc thời gian (nằm trong learnPage để lấy thời điểm video hiện tại).
-     * config: { notes, storeUrl, isVideo }
-     */
+    /** Timestamped lesson notes panel. */
     Alpine.data('notesPanel', (config) => ({
         notes: config.notes,
         content: '',
@@ -213,8 +235,8 @@ export default function registerLearning(Alpine) {
                 this.notes.sort((a, b) => a.timestamp - b.timestamp);
                 this.content = '';
                 window.toast(message);
-            } catch (e) {
-                window.toast(e.message, 'error');
+            } catch (error) {
+                window.toast(error.message, 'error');
             } finally {
                 this.saving = false;
             }
@@ -232,27 +254,24 @@ export default function registerLearning(Alpine) {
                 Object.assign(note, updated);
                 this.editingId = null;
                 window.toast(message);
-            } catch (e) {
-                window.toast(e.message, 'error');
+            } catch (error) {
+                window.toast(error.message, 'error');
             }
         },
 
         async remove(note) {
-            if (!confirm('Xoá ghi chú này?')) return;
+            if (!confirm(text('delete_note_confirm', 'Delete this note?'))) return;
             try {
                 const { message } = await api(note.update_url, 'DELETE');
-                this.notes = this.notes.filter((n) => n.id !== note.id);
+                this.notes = this.notes.filter((item) => item.id !== note.id);
                 window.toast(message, 'info');
-            } catch (e) {
-                window.toast(e.message, 'error');
+            } catch (error) {
+                window.toast(error.message, 'error');
             }
         },
     }));
 
-    /**
-     * Làm bài trắc nghiệm: từng câu, thanh tiến độ, đồng hồ đếm ngược, tự nộp khi hết giờ.
-     * config: { total, deadline (ISO|null), storageKey }
-     */
+    /** Quiz runner: question navigation, timer and auto-submit. */
     Alpine.data('quizRunner', (config) => ({
         current: 0,
         total: config.total,
@@ -262,14 +281,14 @@ export default function registerLearning(Alpine) {
         submitting: false,
 
         init() {
-            this.$watch('answers', (v) => sessionStorage.setItem(config.storageKey, JSON.stringify(v)));
+            this.$watch('answers', (value) => sessionStorage.setItem(config.storageKey, JSON.stringify(value)));
             if (config.deadline) {
                 const end = new Date(config.deadline).getTime();
                 const tick = () => {
                     this.remaining = Math.max(0, Math.floor((end - Date.now()) / 1000));
                     if (this.remaining === 0) {
                         clearInterval(this.timer);
-                        window.toast('Hết giờ! Bài làm đang được nộp tự động.', 'warning');
+                        window.toast(text('time_expired', 'Time is up! Your quiz is being submitted automatically.'), 'warning');
                         this.submit(true);
                     }
                 };
@@ -293,8 +312,8 @@ export default function registerLearning(Alpine) {
         choose(questionId, answerId) {
             this.answers = { ...this.answers, [questionId]: answerId };
         },
-        go(i) {
-            this.current = Math.min(Math.max(i, 0), this.total - 1);
+        go(index) {
+            this.current = Math.min(Math.max(index, 0), this.total - 1);
         },
         submit(force = false) {
             if (this.submitting) return;

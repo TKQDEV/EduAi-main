@@ -40,13 +40,19 @@ class BannerRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'link.regex' => 'Liên kết phải bắt đầu bằng / (trang nội bộ) hoặc http(s)://.',
-            'image.dimensions' => 'Ảnh banner cần tối thiểu 1200×400 px.',
+            'link.regex' => __('validation.custom.eduverse.banner.link.regex'),
+            'image.dimensions' => __('validation.custom.eduverse.banner.image.dimensions'),
         ];
     }
 
     public function attributes(): array
     {
-        return ['title' => 'tiêu đề', 'subtitle' => 'mô tả', 'link' => 'liên kết', 'button_text' => 'chữ trên nút', 'image' => 'ảnh banner'];
+        return [
+            'title' => __('validation.attributes.title'),
+            'subtitle' => __('validation.attributes.banner_subtitle'),
+            'link' => __('validation.attributes.link'),
+            'button_text' => __('validation.attributes.button_text'),
+            'image' => __('validation.attributes.image'),
+        ];
     }
 }

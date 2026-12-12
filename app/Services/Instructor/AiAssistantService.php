@@ -42,7 +42,7 @@ class AiAssistantService
         try {
             $questions = $this->ai->generateQuiz($user, $source, $count, $difficulty);
         } catch (Throwable) {
-            throw new BusinessException(AiService::BUSY_MESSAGE, 503);
+            throw new BusinessException(AiService::busyMessage(), 503);
         }
 
         if (! $questions) {
@@ -90,7 +90,7 @@ class AiAssistantService
                 config('eduverse.levels')[$course->level] ?? null,
             );
         } catch (Throwable) {
-            throw new BusinessException(AiService::BUSY_MESSAGE, 503);
+            throw new BusinessException(AiService::busyMessage(), 503);
         }
     }
 

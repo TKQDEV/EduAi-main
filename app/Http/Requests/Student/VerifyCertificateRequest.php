@@ -23,7 +23,7 @@ class VerifyCertificateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['nullable', 'string'],
+            'code' => ['nullable', 'string', 'max:36',],
         ];
     }
 

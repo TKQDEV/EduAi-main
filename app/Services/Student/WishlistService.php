@@ -41,7 +41,7 @@ class WishlistService
         $existing = $this->wishlist->findFor($user, $course->id);
 
         if ($existing) {
-            $this->wishlist->delete($existing);
+            $this->wishlist->remove($user, $course->id);
         } else {
             abort_unless($course->isPublished(), 404);
             $this->wishlist->add($user, $course->id);

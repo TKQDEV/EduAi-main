@@ -19,9 +19,26 @@ use Illuminate\Support\Collection;
 class HomeService
 {
     /** Cột khoá học cần cho thẻ khoá học ở trang chủ */
-    private const COURSE_COLUMNS = ['id', 'instructor_id', 'category_id', 'title', 'slug', 'thumbnail', 'short_description', 'what_you_learn',
-        'level', 'price', 'sale_price', 'sale_ends_at', 'total_duration', 'lessons_count', 'students_count',
-        'reviews_count', 'rating_avg', 'published_at'];
+    private const COURSE_COLUMNS = [
+        'id',
+        'instructor_id',
+        'category_id',
+        'title',
+        'slug',
+        'thumbnail',
+        'short_description',
+        'what_you_learn',
+        'level',
+        'price',
+        'sale_price',
+        'sale_ends_at',
+        'total_duration',
+        'lessons_count',
+        'students_count',
+        'reviews_count',
+        'rating_avg',
+        'published_at'
+    ];
 
     public function __construct(
         private readonly CourseCatalogService $catalog,
@@ -43,7 +60,7 @@ class HomeService
         $categories = $this->catalog->categoryTree();
 
         // Dữ liệu trang chủ ít thay đổi -> cache 10 phút để trang tải nhanh
-        $data = cache()->remember('home_page', now()->addMinutes(10), fn () => $this->buildCachedData($categories));
+        $data = cache()->remember('home_page', now()->addMinutes(10), fn() => $this->buildCachedData($categories));
 
         return $data + ['categories' => $categories, 'recommended' => $this->recommendationsFor($user)];
     }
@@ -55,7 +72,7 @@ class HomeService
     {
         // Tab "Nổi bật" + mỗi danh mục gốc 4 khoá (ưu tiên nổi bật, rồi bán chạy)
         $tabs = collect(['featured' => [
-            'label' => 'Nổi bật',
+            'label_key' => 'home.tabs.featured',
             'courses' => $this->courses->featuredPublished(self::COURSE_COLUMNS, 8),
         ]]);
 

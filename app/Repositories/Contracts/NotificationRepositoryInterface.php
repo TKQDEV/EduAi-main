@@ -7,7 +7,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * Truy vấn thông báo trong hệ thống (bảng notifications).
+ * Truy vấn thông báo trong hệ thống.
  */
 interface NotificationRepositoryInterface extends BaseRepositoryInterface
 {
@@ -18,12 +18,15 @@ interface NotificationRepositoryInterface extends BaseRepositoryInterface
      */
     public function paginateForUser(User $user, int $perPage = 15): LengthAwarePaginator;
 
-    /** Thông báo của người dùng theo ID (404 nếu không thuộc người dùng) */
+    /** Thông báo của người dùng theo ID (404 nếu không thuộc người dùng). */
     public function findForUserOrFail(User $user, string $id): DatabaseNotification;
 
-    /** Đánh dấu một thông báo đã đọc */
+    /** Đếm thông báo chưa đọc của người dùng. */
+    public function countUnreadForUser(User $user): int;
+
+    /** Đánh dấu một thông báo đã đọc. */
     public function markAsRead(DatabaseNotification $notification): void;
 
-    /** Đánh dấu mọi thông báo chưa đọc của người dùng là đã đọc */
+    /** Đánh dấu tất cả thông báo chưa đọc của người dùng bằng một câu UPDATE. */
     public function markAllAsRead(User $user): void;
 }

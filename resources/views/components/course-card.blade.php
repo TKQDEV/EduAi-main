@@ -14,24 +14,54 @@
     $url = route('courses.show', $get('slug'));
     $thumbnail = $get('thumbnail_url') ?: 'https://picsum.photos/seed/'.$get('slug', 'eduverse').'/640/360';
     $levels = config('eduverse.levels');
+
+    $level = $get('level');
+    $levelKey = 'course.levels.'.$level;
+    $levelLabel = __($levelKey);
+
+// Giữ giá trị dự phòng nếu gặp cấp độ chưa có translation key.
+    if ($levelLabel === $levelKey) {
+    $levelLabel = $levels[$level] ?? __('course.levels.all');
+}
     $learn = array_slice((array) $get('what_you_learn', []), 0, 3);
 @endphp
 
-<article x-data="wishlist({{ (int) $get('id') }}, @js((bool) $wishlisted))"
-         @mouseenter="hover = true" @mouseleave="hover = false"
-         {{ $attributes->merge(['class' => 'group relative']) }}>
+<article
+    x-data="wishlist(
+        {{ (int) $get('id') }},
+        @js((bool) $wishlisted),
+        @js([
+            'added' => __('course.wishlist.added'),
+            'removed' => __('course.wishlist.removed'),
+            'error' => __('course.wishlist.error'),
+            'toggleUrl' => route('wishlist.toggle', $get('id')),
+            'loginUrl' => route('login'),
+        ])
+    )"
+    @mouseenter="hover = true"
+    @mouseleave="hover = false"
+    {{ $attributes->merge(['class' => 'group relative']) }}
+>
     <div class="card card-hover flex h-full flex-col overflow-hidden">
         {{-- Ảnh 16:9 + nhãn --}}
         <a href="{{ $url }}" class="relative block aspect-video overflow-hidden bg-slate-100 dark:bg-slate-800">
-            <img src="{{ $thumbnail }}" alt="Ảnh bìa khoá học {{ $get('title') }}" loading="lazy"
+            <img
+            src="{{ $thumbnail }}"
+            alt="{{ __('course.cover_alt', ['title' => $get('title')]) }}"
+            loading="lazy"
                  class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
             <div class="absolute left-3 top-3 flex gap-1.5">
                 @if ($get('is_bestseller'))
-                    <span class="rounded-lg bg-accent px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-950 shadow">Bán chạy</span>
+                <span class="rounded-lg bg-accent px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-950 shadow">
+                {{ __('course.badges.bestseller') }}
+                </span>
                 @endif
-                @if ($get('is_new'))
-                    <span class="rounded-lg bg-success px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">Mới</span>
-                @endif
+
+@if ($get('is_new'))
+    <span class="rounded-lg bg-success px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow">
+        {{ __('course.badges.new') }}
+    </span>
+@endif
             </div>
         </a>
 
@@ -40,7 +70,8 @@
                 @click.prevent="toggle()"
                 class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow backdrop-blur transition hover:scale-110 dark:bg-slate-900/80"
                 :class="wish ? 'text-danger' : 'text-slate-500 hover:text-danger'"
-                :aria-pressed="wish.toString()" aria-label="Yêu thích khoá học {{ $get('title') }}">
+                :aria-pressed="wish.toString()"
+                aria-label="{{ __('course.wishlist.toggle', ['title' => $get('title')]) }}">
             <svg viewBox="0 0 24 24" class="h-5 w-5" stroke="currentColor" stroke-width="1.8" :fill="wish ? 'currentColor' : 'none'" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
             </svg>
@@ -57,7 +88,9 @@
 
             <div class="mt-2 flex items-center gap-3 text-xs text-muted">
                 <span class="flex items-center gap-1"><x-icon name="clock" class="h-4 w-4" /> {{ format_duration($get('total_duration', 0)) }}</span>
-                <span class="flex items-center gap-1"><x-icon name="play-circle" class="h-4 w-4" /> {{ $get('lessons_count', 0) }} bài</span>
+                <span class="flex items-center gap-1"><x-icon name="play-circle" class="h-4 w-4" /> {{ __('course.lessons_count', [
+                'count' => $get('lessons_count', 0)
+                ]) }}</span>
             </div>
 
             <div class="mt-auto pt-3">
@@ -75,7 +108,7 @@
             <div class="card p-5 shadow-2xl">
                 <h4 class="font-semibold leading-snug">{{ $get('title') }}</h4>
                 <div class="mt-2 flex items-center gap-2">
-                    <x-badge color="indigo" size="xs">{{ $levels[$get('level')] ?? 'Mọi trình độ' }}</x-badge>
+                    <x-badge color="indigo" size="xs">{{ $levelLabel }}</x-badge>
                     <span class="text-xs text-muted">{{ format_duration($get('total_duration', 0)) }}</span>
                 </div>
                 @if ($get('short_description'))

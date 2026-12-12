@@ -10,16 +10,21 @@ use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
-    public function __construct(private readonly NotificationService $notifications) {}
+    public function __construct(
+        private readonly NotificationService $notifications
+    ) {}
 
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('student.notifications', [
-            'notifications' => $this->notifications->paginate($request->user()),
+            'notifications' => $this->notifications->paginate($user),
+            'unreadCount' => $this->notifications->unreadCount($user),
         ]);
     }
 
-    /** Mở thông báo: đánh dấu đã đọc rồi chuyển tới trang liên quan (chỉ trong cùng website) */
+    /** Đánh dấu đã đọc rồi chuyển tới đích nội bộ đã được kiểm tra. */
     public function show(Request $request, string $id): RedirectResponse
     {
         return redirect()->to($this->notifications->open($request->user(), $id));
@@ -29,6 +34,6 @@ class NotificationController extends Controller
     {
         $this->notifications->markAllAsRead($request->user());
 
-        return back()->with('success', 'Đã đánh dấu tất cả là đã đọc.');
+        return back()->with('success', __('notifications.messages.all_read'));
     }
 }

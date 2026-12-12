@@ -16,7 +16,9 @@
 
 <div {{ $attributes->merge(['class' => 'flex flex-wrap items-baseline gap-x-2 gap-y-1']) }}>
     @if ($final === 0)
-        <span class="{{ $mainSize }} font-bold text-success">Miễn phí</span>
+        <span class="{{ $mainSize }} font-bold text-success">
+    {{ __('course.free') }}
+        </span>
     @else
         <span class="{{ $mainSize }} font-bold text-ink dark:text-white">{{ vnd($final) }}</span>
     @endif

@@ -24,9 +24,10 @@ class OrderService
     public function history(User $user, ?string $status): array
     {
         $statuses = array_keys(config('eduverse.order_statuses'));
+        $status = in_array($status, $statuses, true) ? $status : null;
 
         return [
-            'orders' => $this->orders->paginateForUser($user, in_array($status, $statuses, true) ? $status : null),
+            'orders' => $this->orders->paginateForUser($user, $status),
             'status' => $status,
             'counts' => $this->orders->statusCountsForUser($user),
         ];

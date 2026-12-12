@@ -37,7 +37,7 @@ class CartService
         $summary = $this->checkout->sessionSummary($user);
 
         if ($summary['removed'] > 0) {
-            session()->now('info', "Đã bỏ {$summary['removed']} khoá học không còn mua được khỏi giỏ hàng.");
+            session()->now('info', __('cart.messages.unavailable_removed', ['count' => $summary['removed']]));
         }
 
         return $summary + ['wishlistIds' => wishlist_ids()];
@@ -54,7 +54,7 @@ class CartService
         $course = $this->courses->findOrFail($courseId);
 
         $reason = $this->enrollments->denyReason($user, $course)
-            ?? ($course->is_free ? 'Khoá học miễn phí, bạn có thể đăng ký học ngay.' : null);
+            ?? ($course->is_free  ? __('enrollment.reasons.free_course') : null);
 
         if (! $reason) {
             $this->cart->add($user, $course->id);
@@ -62,7 +62,9 @@ class CartService
 
         return [
             'ok' => ! $reason,
-            'message' => $reason ?? 'Đã thêm "'.$course->title.'" vào giỏ hàng.',
+            'message' => $reason ?? __('cart.messages.added', [
+                'title' => $course->title,
+            ]),
             'redirect' => $reason ? route('courses.show', $course) : null,
             'count' => $this->cart->countFor($user),
         ];

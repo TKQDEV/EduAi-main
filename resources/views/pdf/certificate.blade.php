@@ -1,9 +1,9 @@
 {{-- Chứng chỉ PDF A4 ngang (dompdf). Font DejaVu để hiển thị tiếng Việt có dấu. --}}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
-    <title>Chứng chỉ - {{ $certificate->course->title }}</title>
+    <title>{{ __('pdf.certificate_title') }} - {{ $certificate->course->title }}</title>
     <style>
         /* A4 ngang = 842 x 595pt; dùng toạ độ tuyệt đối để dompdf dàn trang chính xác trong 1 trang */
         @page { margin: 0; size: 842pt 595pt; }
@@ -39,29 +39,29 @@
 
         <div class="content">
             <div class="brand">EduVerse</div>
-            <div class="title">CHỨNG CHỈ HOÀN THÀNH</div>
-            <div class="label">Chứng nhận</div>
+            <div class="title">{{ __('pdf.certificate_heading') }}</div>
+            <div class="label">{{ __('pdf.certifies') }}</div>
             <div class="name">{{ $certificate->user->name }}</div>
             <div class="line"></div>
-            <div class="label">đã hoàn thành xuất sắc khoá học</div>
+            <div class="label">{{ __('pdf.completed_course') }}</div>
             <div class="course">{{ $certificate->course->title }}</div>
         </div>
 
         <table class="footer">
             <tr>
                 <td style="width: 33%; text-align: left;">
-                    Ngày cấp<br>
+                    {{ __('pdf.issued_at') }}<br>
                     <span class="strong">{{ $certificate->issued_at->format('d/m/Y') }}</span><br><br>
-                    Mã xác minh<br>
+                    {{ __('pdf.verification_code') }}<br>
                     <span style="font-size: 7pt;">{{ $certificate->code }}</span>
                 </td>
                 <td style="width: 34%; text-align: center;">
                     <div class="sign">{{ $certificate->course->instructor?->name }}</div>
-                    <div class="sign-line">Giảng viên</div>
+                    <div class="sign-line">{{ __('pdf.instructor') }}</div>
                 </td>
                 <td style="width: 33%; text-align: right;">
-                    <img src="{{ $qr }}" alt="QR" style="width: 78pt; height: 78pt;"><br>
-                    Quét mã để xác minh
+                    <img src="{{ $qr }}" alt="{{ __('pdf.qr_code') }}" style="width: 78pt; height: 78pt;"><br>
+                    {{ __('pdf.scan_to_verify') }}
                 </td>
             </tr>
         </table>

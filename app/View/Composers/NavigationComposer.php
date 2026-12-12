@@ -4,23 +4,28 @@ namespace App\View\Composers;
 
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 /**
- * Cấp dữ liệu cho header/footer: danh mục (mega-menu) và số lượng giỏ hàng.
+ * Cấp dữ liệu cho header/footer: danh mục, giỏ hàng và số thông báo chưa đọc.
  */
 class NavigationComposer
 {
     public function compose(View $view): void
     {
-        // Lưu trong thuộc tính request: header và footer dùng chung kết quả, không truy vấn lặp
+        // Header và footer dùng chung dữ liệu trong cùng request.
         $attributes = request()->attributes;
 
         if (! $attributes->has('navigation')) {
+            $user = Auth::user();
+
             $attributes->set('navigation', [
                 'navCategories' => self::categories(),
-                'cartCount' => Auth::check() ? Auth::user()->cartItems()->count() : 0,
-                'unreadCount' => Auth::check() ? Auth::user()->unreadNotifications()->count() : 0,
+                'cartCount' => $user ? $user->cartItems()->count() : 0,
+                'unreadCount' => $user && Schema::hasTable('notifications')
+                    ? $user->unreadNotifications()->count()
+                    : 0,
             ]);
         }
 
@@ -32,15 +37,19 @@ class NavigationComposer
         $categories = cache()->remember('nav_categories', now()->addHour(), fn () => Category::roots()
             ->with('children:id,parent_id,name,slug')
             ->get(['id', 'name', 'slug', 'icon'])
-            ->map(fn (Category $c) => [
-                'name' => $c->name,
-                'slug' => $c->slug,
-                'icon' => $c->icon,
-                'children' => $c->children->map(fn ($s) => ['name' => $s->name, 'slug' => $s->slug])->all(),
+            ->map(fn (Category $category) => [
+                'name' => $category->name,
+                'slug' => $category->slug,
+                'icon' => $category->icon,
+                'children' => $category->children
+                    ->map(fn ($child) => ['name' => $child->name, 'slug' => $child->slug])
+                    ->all(),
             ])
             ->all());
 
-        // CSDL chưa có danh mục (mới cài đặt) -> dùng danh mục mặc định trong config
-        return $categories ?: array_map(fn ($c) => $c + ['children' => []], config('eduverse.categories'));
+        return $categories ?: array_map(
+            fn ($category) => $category + ['children' => []],
+            config('eduverse.categories', [])
+        );
     }
 }

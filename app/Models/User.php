@@ -2,18 +2,21 @@
 
 namespace App\Models;
 
+use App\Services\Localization\LocaleResolver;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements MustVerifyEmail, HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
@@ -34,7 +37,15 @@ class User extends Authenticatable implements MustVerifyEmail
      * role và status KHÔNG nằm trong fillable để người dùng không tự nâng quyền qua form hồ sơ.
      */
     protected $fillable = [
-        'name', 'email', 'password', 'avatar', 'headline', 'bio', 'phone', 'google_id',
+        'name',
+        'email',
+        'password',
+        'avatar',
+        'headline',
+        'bio',
+        'phone',
+        'google_id',
+        'preferred_locale',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -79,7 +90,7 @@ class User extends Authenticatable implements MustVerifyEmail
     /** Ảnh đại diện: URL ngoài giữ nguyên, file upload lấy từ storage. */
     protected function avatarUrl(): Attribute
     {
-        return Attribute::get(fn () => match (true) {
+        return Attribute::get(fn() => match (true) {
             ! $this->avatar => null,
             str_starts_with($this->avatar, 'http') => $this->avatar,
             default => Storage::url($this->avatar),
@@ -88,7 +99,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected function roleLabel(): Attribute
     {
-        return Attribute::get(fn () => self::ROLES[$this->role] ?? $this->role);
+        return Attribute::get(fn() => self::ROLES[$this->role] ?? $this->role);
     }
 
     /* ---------------- Quan hệ ---------------- */
@@ -180,5 +191,21 @@ class User extends Authenticatable implements MustVerifyEmail
         $courseId = $course instanceof Course ? $course->id : $course;
 
         return $this->enrollments()->where('course_id', $courseId)->exists();
+    }
+
+    /**
+     * Locale used by queued and database notifications.
+     */
+    public function preferredLocale(): ?string
+    {
+        return app(LocaleResolver::class)->forUser($this);
+    }
+    public function preferredLanguage(): BelongsTo
+    {
+        return $this->belongsTo(
+            Language::class,
+            'preferred_locale',
+            'locale'
+        );
     }
 }

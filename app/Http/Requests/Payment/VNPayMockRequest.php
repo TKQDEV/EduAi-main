@@ -4,7 +4,7 @@ namespace App\Http\Requests\Payment;
 
 use App\Services\VNPayService;
 
-/** Trang cổng thanh toán giả lập: chỉ mở khi chưa cấu hình VNPAY_TMN_CODE (ngược lại 404) */
+/** Mock gateway chỉ mở khi chưa có TMN code và vnpay.mock_enabled được bật. */
 class VNPayMockRequest extends VNPayCallbackRequest
 {
     public function authorize(): bool

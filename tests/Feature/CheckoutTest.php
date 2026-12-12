@@ -46,7 +46,7 @@ class CheckoutTest extends TestCase
             'vnp_TransactionNo' => '14123456',
             'vnp_TmnCode' => 'EDUVERSE',
             'vnp_TxnRef' => $order->code,
-            'vnp_OrderInfo' => 'Thanh toan don hang '.$order->code,
+            'vnp_OrderInfo' => 'Thanh toan don hang ' . $order->code,
         ]);
     }
 
@@ -149,18 +149,30 @@ class CheckoutTest extends TestCase
         Coupon::factory()->create(['code' => 'DONLON'] + ['min_order' => 1000000] + $base);
 
         $expected = [
-            'KHONGCO' => 'không tồn tại',
-            'HETHAN' => 'hết hạn',
-            'HETLUOT' => 'hết lượt',
-            'TAMDUNG' => 'ngừng áp dụng',
-            'DONLON' => 'áp dụng cho đơn từ',
+            'KHONGCO' => 'coupon.errors.not_found',
+            'HETHAN' => 'coupon.errors.expired',
+            'HETLUOT' => 'coupon.errors.exhausted',
+            'TAMDUNG' => 'coupon.errors.inactive',
+            'DONLON' => 'coupon.errors.minimum_order',
         ];
 
-        foreach ($expected as $code => $message) {
-            $this->actingAs($this->student)->from(route('cart.index'))
+        foreach ($expected as $code => $translationKey) {
+            $this->actingAs($this->student)
+                ->from(route('cart.index'))
                 ->post(route('cart.coupon.apply'), ['coupon' => $code])
                 ->assertSessionHasErrors('coupon');
-            $this->assertStringContainsString($message, session('errors')->first('coupon'));
+
+            $replace = $code === 'DONLON'
+                ? ['amount' => vnd(1_000_000)]
+                : [];
+
+            $expectedMessage = __($translationKey, $replace);
+
+            $this->assertSame(
+                $expectedMessage,
+                session('errors')->first('coupon'),
+                "Unexpected coupon error message for {$code}"
+            );
         }
     }
 
@@ -272,7 +284,9 @@ class CheckoutTest extends TestCase
             ->assertRedirect(route('checkout.result', $order));
         $this->assertSame(Order::STATUS_FAILED, $order->fresh()->status);
 
-        $this->actingAs($this->student)->get(route('checkout.result', $order))->assertOk()->assertSee('Thanh toán không thành công');
+        $this->actingAs($this->student)->get(route('checkout.result', $order))
+            ->assertOk()
+            ->assertSee(__('checkout.result.failed_heading'));
 
         // Thanh toán lại -> mã đơn mới, trạng thái chờ
         $this->actingAs($this->student)->post(route('orders.pay', $order))->assertRedirect();
@@ -282,7 +296,9 @@ class CheckoutTest extends TestCase
         $this->actingAs($this->student)->get(route('payment.vnpay.return', $this->vnpayResponse($order)))
             ->assertRedirect(route('checkout.result', $order));
         $this->assertTrue($order->fresh()->isPaid());
-        $this->actingAs($this->student)->get(route('checkout.result', $order))->assertOk()->assertSee('Thanh toán thành công');
+        $this->actingAs($this->student)->get(route('checkout.result', $order))
+            ->assertOk()
+            ->assertSee(__('checkout.result.success_heading'));
     }
 
     public function test_mock_gateway_full_flow(): void
@@ -315,13 +331,26 @@ class CheckoutTest extends TestCase
 
     // ---------------- Đơn hàng ----------------
 
+    public function test_orders_history_ignores_unknown_status_filter(): void
+    {
+        $order = $this->createPendingOrder($this->paidCourse());
+
+        $this->actingAs($this->student)
+            ->get(route('orders.index', ['status' => 'invalid-status']))
+            ->assertOk()
+            ->assertSee($order->code);
+    }
     public function test_orders_history_invoice_and_privacy(): void
     {
         $order = $this->createPendingOrder($this->paidCourse());
         app(CheckoutService::class)->markPaid($order, $this->vnpayResponse($order));
 
         $this->actingAs($this->student)->get(route('orders.index'))->assertOk()->assertSee($order->code);
-        $this->actingAs($this->student)->get(route('orders.show', $order))->assertOk()->assertSee('Hoá đơn');
+        $response = $this->actingAs($this->student)
+            ->get(route('orders.show', $order));
+
+        $response->assertOk()
+            ->assertSee(__('order.detail.invoice_title'));
         $this->actingAs($this->student)->get(route('orders.invoice', $order))
             ->assertOk()->assertHeader('content-type', 'application/pdf');
 

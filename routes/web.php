@@ -8,6 +8,7 @@ use App\Http\Controllers\Frontend\CategoryController;
 use App\Http\Controllers\Frontend\CourseController;
 use App\Http\Controllers\Frontend\HomeController;
 use App\Http\Controllers\Frontend\InstructorController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Instructor;
 use App\Http\Controllers\Payment\VNPayController;
 use App\Http\Controllers\ProfileController;
@@ -33,6 +34,22 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', HomeController::class)->name('home');
+
+Route::get('/test-locale', function () {
+    return response()->json([
+        'locale' => app()->getLocale(),
+        'translation' => __('test.welcome'),
+        'session_locale' => session('locale'),
+    ]);
+});
+// Chuyển đổi ngôn ngữ giao diện
+Route::post('/locale', [LocaleController::class, 'update'])
+    ->middleware('throttle:20,1')
+    ->name('locale.switch');
+
+Route::get('/test-locale-form', function () {
+    return view('test-locale');
+});
 
 Route::get('/courses', [CourseController::class, 'index'])->name('courses.index');
 Route::get('/courses/{course:slug}', [CourseController::class, 'show'])->name('courses.show');

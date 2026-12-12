@@ -1,6 +1,6 @@
 {{-- Layout xác thực chia đôi: trái minh hoạ gradient, phải là form. <x-guest-layout title="Đăng nhập"> --}}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"><head>
 <head>
     @include('layouts.partials.head', ['title' => $title ?? null])
 </head>

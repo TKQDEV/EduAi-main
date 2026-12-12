@@ -5,7 +5,7 @@ namespace App\Http\Requests\Payment;
 use App\Services\VNPayService;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Người dùng chọn kết quả ở cổng giả lập (chỉ khi chưa cấu hình VNPAY_TMN_CODE, ngược lại 404) */
+/** Yêu cầu gửi kết quả từ cổng giả lập; chỉ hoạt động khi mock được bật trong config. */
 class VNPayMockSubmitRequest extends FormRequest
 {
     public function authorize(): bool
@@ -19,13 +19,11 @@ class VNPayMockSubmitRequest extends FormRequest
     {
         return [
             'result' => ['required', 'in:success,cancel,insufficient'],
-            'bank' => ['required', 'string', 'max:20'],
+            'bank' => ['required', 'in:NCB,VCB,TCB,BIDV,VISA,QR'],
         ];
     }
 
-    /**
-     * Tham số gốc đã ký của URL thanh toán (chữ ký được kiểm tra ở service, sai -> 400).
-     */
+    /** Tham số gốc đã ký của URL thanh toán; service sẽ xác minh chữ ký và merchant. */
     public function params(): mixed
     {
         return $this->input('params', []);
